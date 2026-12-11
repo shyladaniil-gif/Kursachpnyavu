@@ -1,0 +1,60 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<ClassDiagram MajorVersion="1" MinorVersion="1">
+  <Class Name="BinaryTree&lt;T&gt;">
+    <Position X="11.25" Y="0.5" Width="1.5" />
+    <NestedTypes>
+      <Struct Name="BinaryTree&lt;T&gt;::Node" Collapsed="true">
+        <TypeIdentifier>
+          <NewMemberFileName>BinaryTree.h</NewMemberFileName>
+        </TypeIdentifier>
+      </Struct>
+    </NestedTypes>
+    <TypeIdentifier>
+      <HashCode>AAQACAAAAAAAABgMBIAgEAAAAACAABAACAAgAgACAQA=</HashCode>
+      <FileName>BinaryTree.h</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Class Name="Clock">
+    <Position X="6.5" Y="0.5" Width="1.5" />
+    <TypeIdentifier>
+      <HashCode>AAEBAAAAAAAAAAAAAAAAARAAAAEQAAAAAAAgAAAACgA=</HashCode>
+      <FileName>Clock.h</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Class Name="ElectronicClock">
+    <Position X="8.75" Y="4.5" Width="1.5" />
+    <TypeIdentifier>
+      <HashCode>AAAIAAAAAAAAAABAAAAAIAAAAgAAAAAAAAAAAAIACAA=</HashCode>
+      <FileName>ElectronicClock.h</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Class Name="MechanicalClock">
+    <Position X="5.25" Y="4.5" Width="1.5" />
+    <TypeIdentifier>
+      <HashCode>AAAAAAAAEAAAARAAAAAAAAAAAAAAIAAAAAAAAQQACAA=</HashCode>
+      <FileName>MechanicalClock.h</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Class Name="SmartWatch">
+    <Position X="8.75" Y="7.75" Width="1.5" />
+    <TypeIdentifier>
+      <HashCode>BEAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAIDAA=</HashCode>
+      <FileName>SmartWatch.h</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Class Name="WallClock">
+    <Position X="6.5" Y="8" Width="1.5" />
+    <TypeIdentifier>
+      <HashCode>AAAAAAAAAAAAAAEAIAAACAAAAAAAAAEAEAAAAAAACAA=</HashCode>
+      <FileName>WallClock.h</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Class Name="WristWatch">
+    <Position X="4.25" Y="8" Width="1.5" />
+    <TypeIdentifier>
+      <HashCode>ABAAAAAAAAAAAAAAAAAAAAAAAAAAAQAIABAAAAAADAA=</HashCode>
+      <FileName>WristWatch.h</FileName>
+    </TypeIdentifier>
+  </Class>
+  <Font Name="Segoe UI" Size="9" />
+</ClassDiagram>
