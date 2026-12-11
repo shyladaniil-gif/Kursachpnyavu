@@ -1,5 +1,4 @@
 #include <iostream>
-#include <windows.h>
 #include "WristWatch.h"
 #include "WallClock.h"
 #include "SmartWatch.h"

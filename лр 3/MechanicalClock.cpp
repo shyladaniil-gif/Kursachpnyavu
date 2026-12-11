@@ -27,12 +27,6 @@ void MechanicalClock::setPowerReserve(int pr)
     powerReserve = pr; 
 }
 
-void MechanicalClock::windUp() 
-{
-    cout << "Clock " << brand << " winded up. Power reserve: "
-        << powerReserve << " h." << endl;
-}
-
 ostream& operator<<(ostream& os, const MechanicalClock& ec)
 {
     os << static_cast<const Clock&>(ec)

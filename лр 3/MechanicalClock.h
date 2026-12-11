@@ -13,7 +13,6 @@ public:
 
     int getPowerReserve() const;
     void setPowerReserve(int pr);
-    void windUp();
 
     void printTableHeader() override;
 
