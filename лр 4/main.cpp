@@ -1,124 +1,153 @@
 #include <iostream>
-#include <windows.h>
+#include <limits>
+#include <string>
+
 #include "WristWatch.h"
 #include "WallClock.h"
 #include "SmartWatch.h"
-//#include "BinaryTree.h"
-#include "BinaryTree.tpp"
+#include "BinaryTree.h"
 
 using namespace std;
 
-static Clock choose_type(Clock& w)
+static int readChoice()
 {
-	cout << "Choose type of clock\n";
-	cout << "1 - SmartWatch\n";
-	cout << "2 - WallClock\n";
-	cout << "3 - WristWatch\n";
 	int choice;
-	cin >> choice;
-	switch (choice)
-	{
-	case 1:
-	{
-		SmartWatch tmp;
-		break;
-	}
-	case 2:
-	{
-		WallClock tmp;
-		break;
-	}
-	case 3:
-	{
-		WristWatch tmp;
-		break;
-	}
-	}
+	if (cin >> choice)
+		return choice;
+
+	if (cin.eof())
+		return 0;
+
+	cin.clear();
+	cin.ignore(numeric_limits<streamsize>::max(), '\n');
+	return -1;
 }
 
-static void menu()
+static string readBrand()
 {
-	int choice;
+	string brand;
+	cout << "Input brand: ";
+	cin >> brand;
+	return brand;
+}
 
-	BinaryTree* watches = choose_type();
-
-	puts("========================");
+// Works with a tree of one concrete clock type.
+// Returns false when the user wants to exit the program.
+template <typename T>
+static bool clockMenu()
+{
+	BinaryTree<T> watches;
 
 	while (true)
 	{
-		cout << "1 - Add clock\n";
+		cout << "\n1 - Add clock\n";
 		cout << "2 - Remove clock\n";
 		cout << "3 - Print tree\n";
 		cout << "4 - Find clock\n";
-		cout << "5 - Choose type of watch\n";
-		cout << "0 - Exit" << endl;
-		
-		cin >> choice;
+		cout << "5 - Choose another clock type\n";
+		cout << "0 - Exit\n";
+
+		int choice = readChoice();
 
 		switch (choice)
 		{
 		case 0:
-			puts("========================");
-			return;
+			return false;
 		case 1:
 		{
-			WristWatch tmp;
-			cin >> tmp;
+			T clock;
+			cin >> clock;
 
-			if (watches.add(tmp))
-				std::cout << "Clock added\n";
+			if (watches.add(clock))
+				cout << "Clock added\n";
 			else
-				std::cout << "Clock with this name already exists\n";
+				cout << "Clock with this brand already exists\n";
 
-			puts("========================");
 			break;
 		}
 		case 2:
 		{
-			WristWatch del;
-			cin >> del;
+			T key;
+			key.setBrand(readBrand());
 
-			if (watches.remove(del))
-				std::cout << "Clock removed\n";
+			if (watches.remove(key))
+				cout << "Clock removed\n";
 			else
-				std::cout << "Clock not found\n";
+				cout << "Clock not found\n";
 
-			puts("========================");
 			break;
 		}
 		case 3:
 		{
+			if (watches.is_empty())
+			{
+				cout << "Tree is empty\n";
+				break;
+			}
+
+			T header;
+			header.printTableHeader();
 			watches.print();
 			break;
 		}
 		case 4:
 		{
-			WristWatch key;
-			cin >> key;
+			T key;
+			key.setBrand(readBrand());
 
-			const WristWatch* found = watches.find(key);
-			if (found)
+			const T* found = watches.find(key);
+			if (found != nullptr)
 			{
-				cout << "Clock found :" << endl;
+				cout << "Clock found:" << endl;
 				cout << *found << endl;
 			}
 			else
 			{
-				cout << "Clock not found" << endl;
+				cout << "Clock not found\n";
 			}
 
 			break;
 		}
 		case 5:
-		{
-			choose_type();
-		}
+			return true;
+		default:
+			cout << "Wrong choice, try again\n";
+			break;
 		}
 	}
 }
 
-int main() 
+int main()
 {
-	menu();
-    return 0;
+	while (true)
+	{
+		cout << "\nChoose type of clock:\n";
+		cout << "1 - SmartWatch\n";
+		cout << "2 - WallClock\n";
+		cout << "3 - WristWatch\n";
+		cout << "0 - Exit\n";
+
+		int choice = readChoice();
+
+		switch (choice)
+		{
+		case 0:
+			return 0;
+		case 1:
+			if (!clockMenu<SmartWatch>())
+				return 0;
+			break;
+		case 2:
+			if (!clockMenu<WallClock>())
+				return 0;
+			break;
+		case 3:
+			if (!clockMenu<WristWatch>())
+				return 0;
+			break;
+		default:
+			cout << "Wrong choice, try again\n";
+			break;
+		}
+	}
 }
