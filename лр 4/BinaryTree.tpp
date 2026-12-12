@@ -1,5 +1,33 @@
 #pragma once
 #include "BinaryTree.h"
+#include <sstream>
+#include <string>
+
+namespace binary_tree_detail
+{
+    // For clocks the short name is the brand; for other types (e.g. int)
+    // fall back to the usual operator<< representation.
+    template <typename T>
+    auto nodeLabel(const T& value, int) -> decltype(value.getBrand())
+    {
+        return value.getBrand();
+    }
+
+    template <typename T>
+    std::string nodeLabel(const T& value, long)
+    {
+        std::ostringstream os;
+        os << value;
+        return os.str();
+    }
+
+    template <typename T>
+    std::string nodeLabel(const T& value)
+    {
+        return nodeLabel(value, 0);
+    }
+}
+
 template <typename T>
 BinaryTree<T>::BinaryTree() : root(nullptr), count(0)
 {
@@ -155,8 +183,8 @@ void BinaryTree<T>::print_sideways(const Node* node, int level) const
 
 	for (int i = 0; i < level; ++i)
 		std::cout << "\t";
-	// In the tree structure show only the brand, not the whole table row
-	std::cout << node->data.getBrand() << "\n";
+	// In the tree structure show only the short label, not the whole row
+	std::cout << binary_tree_detail::nodeLabel(node->data) << "\n";
 
 	print_sideways(node->left, level + 1);
 }
