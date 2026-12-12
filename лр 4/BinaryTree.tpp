@@ -155,7 +155,8 @@ void BinaryTree<T>::print_sideways(const Node* node, int level) const
 
 	for (int i = 0; i < level; ++i)
 		std::cout << "\t";
-	std::cout << node->data << "\n";
+	// In the tree structure show only the brand, not the whole table row
+	std::cout << node->data.getBrand() << "\n";
 
 	print_sideways(node->left, level + 1);
 }
