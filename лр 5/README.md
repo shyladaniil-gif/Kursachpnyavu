@@ -1,20 +1,19 @@
 # ЛР 5. Обработка исключений
 
-Абстрактный класс `MyException` наследуется от `std::exception` и хранит целочисленный код. Каждый из трёх наследников хранит своё сообщение. Обработчик `catch (const MyException& error)` получает код через `error.getCode()`, а текст — через виртуальный метод `error.what()`.
+Абстрактный класс `MyException` наследуется от `std::exception`. Поля `code` и `message` объявлены в нём один раз, но у каждого объекта исключения свои код и сообщение. Наследники задают коды своей категории и проверяют их диапазон. Общий обработчик `catch (const MyException& error)` получает код через `error.getCode()`, а текст — через `error.what()`.
 
 ```mermaid
 classDiagram
     class MyException {
+        <<abstract>>
         -int code
+        -string message
         +getCode() int
-        +what()*
+        +what()
     }
     MyException <|-- Exc_input
     MyException <|-- Exc_file
     MyException <|-- Exc_container
-    Exc_input : -string message
-    Exc_file : -string message
-    Exc_container : -string message
 ```
 
 | Класс | Диапазон включительно | Коды, используемые в программе |

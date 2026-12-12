@@ -4,9 +4,6 @@
 
 class Exc_container : public MyException
 {
-private:
-    std::string message;
-
 public:
     enum Code
     {
@@ -14,10 +11,8 @@ public:
         InvalidIndex = 202
     };
 
-    Exc_container(int errorCode, const std::string& text) : MyException(errorCode), message(text)
+    Exc_container(int errorCode, const std::string& text) : MyException(errorCode, text)
     {
         checkRange(201, 300);
     }
-
-    const char* what() const noexcept override { return message.c_str(); }
 };

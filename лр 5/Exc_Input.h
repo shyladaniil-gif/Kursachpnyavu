@@ -4,9 +4,6 @@
 
 class Exc_input : public MyException
 {
-private:
-    std::string message;
-
 public:
     enum Code
     {
@@ -20,10 +17,8 @@ public:
         NumberOutOfRange = 52
     };
 
-    Exc_input(int errorCode, const std::string& text) : MyException(errorCode), message(text)
+    Exc_input(int errorCode, const std::string& text) : MyException(errorCode, text)
     {
         checkRange(1, 100);
     }
-
-    const char* what() const noexcept override { return message.c_str(); }
 };

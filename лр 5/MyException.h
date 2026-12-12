@@ -9,9 +9,10 @@ class MyException : public std::exception
 {
 private:
     const int code;
+    std::string message;
 
 protected:
-    explicit MyException(int errorCode) noexcept : code(errorCode) {}
+    MyException(int errorCode, const std::string& text) : code(errorCode), message(text) {}
 
     void checkRange(int first, int last) const
     {
@@ -21,9 +22,12 @@ protected:
     }
 
 public:
+    ~MyException() override = 0;
     int getCode() const noexcept { return code; }
-    const char* what() const noexcept override = 0;
+    const char* what() const noexcept override { return message.c_str(); }
 };
+
+inline MyException::~MyException() = default;
 
 inline std::ostream& operator<<(std::ostream& os, const MyException& error)
 {
