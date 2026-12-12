@@ -31,6 +31,7 @@
   <ItemGroup>
     <ClInclude Include="Clock.h" />
     <ClInclude Include="ElectronicClock.h" />
+    <ClInclude Include="ErrorCode.h" />
     <ClInclude Include="Exc_container.h" />
     <ClInclude Include="Exc_file.h" />
     <ClInclude Include="Exc_Input.h" />

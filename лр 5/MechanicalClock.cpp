@@ -44,7 +44,7 @@ ostream& operator<<(ostream& os, const MechanicalClock& ec)
 istream& operator>>(istream& is, MechanicalClock& mc) 
 {
     is >> static_cast<Clock&>(mc);
-    mc.powerReserve = input_int(is, "Input power reserve (hours): ");
+    mc.powerReserve = input_int(is, "power reserve (hours)");
     return is;
 }
 

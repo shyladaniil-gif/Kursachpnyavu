@@ -38,7 +38,7 @@ ostream& operator<<(ostream& os, const WristWatch& ww)
 istream& operator>>(istream& is, WristWatch& ww) 
 {
     is >> static_cast<MechanicalClock&>(ww);
-    ww.strapMaterial = input_string(is, "Input strap material: ");
+    ww.strapMaterial = input_string(is, "strap material");
     return is;
 }
 

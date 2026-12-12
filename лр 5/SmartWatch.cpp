@@ -38,7 +38,7 @@ ostream& operator<<(ostream& os, const SmartWatch& sw)
 istream& operator>>(istream& is, SmartWatch& sw)
 {
     is >> static_cast<ElectronicClock&>(sw);
-    sw.hasGPS = input_bool(is, "Has GPS (yes/no): ");
+    sw.hasGPS = input_bool(is, "GPS (yes/no)");
     return is;
 }
 

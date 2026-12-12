@@ -17,13 +17,13 @@ namespace
     {
         ifstream file(path);
         if (!file)
-            throw Exc_file(Exc_file::OpenFailed, "Cannot open file: " + path);
+            throw Exc_file(ErrorCode::FileOpen, "Cannot open the file.", path, "open");
 
         deque<SmartWatch> watches;
         file.exceptions(ios::badbit);
         try
         {
-            while (file >> ws && !file.eof())
+            while (file.peek() != char_traits<char>::eof())
             {
                 watches.emplace_back();
                 file >> watches.back();
@@ -31,12 +31,13 @@ namespace
         }
         catch (const Exc_input& error)
         {
-            throw Exc_file(Exc_file::InvalidRecord, "Record " + to_string(watches.size()) +
-                " in " + path + ": " + error.what());
+            // В файле ошибка поля означает неверный формат всей записи.
+            throw Exc_file(ErrorCode::FileFormat, "Record " + to_string(watches.size()) +
+                ", field " + error.getField() + ": " + error.what(), path, "read");
         }
-        catch (const ios::failure&)
+        catch (const ios::failure& error)
         {
-            throw Exc_file(Exc_file::ReadFailed, "Cannot read file: " + path);
+            throw Exc_file(ErrorCode::FileRead, error.what(), path, "read");
         }
         return watches;
     }
@@ -44,15 +45,16 @@ namespace
     void printWatches(deque<SmartWatch>& watches, optional<size_t> number)
     {
         if (watches.empty())
-            throw Exc_container(Exc_container::Empty, "The watch collection is empty.");
+            throw Exc_container(ErrorCode::ContainerEmpty, "The watch collection is empty.",
+                                "front", watches.size());
         if (number && (*number == 0 || *number > watches.size()))
-            throw Exc_container(Exc_container::InvalidIndex,
-                "Watch number must be between 1 and " + to_string(watches.size()) + ".");
+            throw Exc_container(ErrorCode::ContainerIndex, "Watch number " + to_string(*number) +
+                                " is out of range.", "at", watches.size());
 
         cout << '\n';
         watches.front().printTableHeader();
         if (number)
-            cout << watches[*number - 1] << '\n';
+            cout << watches.at(*number - 1) << '\n';
         else
             for (const auto& watch : watches)
                 cout << watch << '\n';
@@ -64,13 +66,13 @@ int main(int argc, char* argv[])
     try
     {
         if (argc > 3)
-            throw Exc_input(Exc_input::InvalidArguments, "Usage: lab5 [file [watch_number]]");
+            throw Exc_input(ErrorCode::InvalidArgument, "Usage: lab5 [file [watch_number]]", "arguments");
 
         optional<size_t> number;
         if (argc == 3)
         {
             istringstream argument(argv[2]);
-            number = input_int(argument);
+            number = input_int(argument, "watch number");
         }
 
         deque<SmartWatch> watches;
@@ -86,7 +88,18 @@ int main(int argc, char* argv[])
     }
     catch (const MyException& error)
     {
+        if (error.getCode() == ErrorCode::InputCancelled)
+        {
+            if (!cin.fail())
+                cout << error << '\n';
+            return 0;
+        }
         cerr << error << '\n';
+        return 1;
+    }
+    catch (const std::exception& error)
+    {
+        cerr << "Error: " << error.what() << '\n';
         return 1;
     }
     return 0;

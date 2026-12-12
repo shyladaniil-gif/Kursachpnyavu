@@ -38,7 +38,7 @@ ostream& operator<<(ostream& os, const ElectronicClock& ec)
 istream& operator>>(istream& is, ElectronicClock& ec) 
 {
     is >> static_cast<Clock&>(ec);
-    ec.displayType = input_string(is, "Input display type: ");
+    ec.displayType = input_string(is, "display type");
     return is;
 }
 

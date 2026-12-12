@@ -45,8 +45,8 @@ ostream& operator<<(ostream& os, const Clock& c)
 
 istream& operator>>(istream& is, Clock& c)
 {
-    c.brand = input_string(is, "input brand: ");
-    c.price = input_double(is, "input price: ");
+    c.brand = input_string(is, "brand");
+    c.price = input_double(is, "price");
     return is;
 }
 

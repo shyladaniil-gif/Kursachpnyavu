@@ -1,19 +1,30 @@
 #pragma once
 
 #include "MyException.h"
+#include <utility>
 
-class Exc_file : public MyException
+class Exc_file final : public MyException
 {
-public:
-    enum Code
-    {
-        OpenFailed = 101,
-        InvalidRecord = 102,
-        ReadFailed = 103
-    };
+private:
+    std::string path;
+    std::string operation;
 
-    Exc_file(int errorCode, const std::string& text) : MyException(errorCode, text)
+    void printContext(std::ostream& os) const override
+    {
+        if (!path.empty())
+            os << " [file: " << path << ']';
+        if (!operation.empty())
+            os << " [operation: " << operation << ']';
+    }
+
+public:
+    Exc_file(int errorCode, const std::string& text, std::string filePath = {},
+             std::string action = {})
+        : MyException(errorCode, text), path(std::move(filePath)), operation(std::move(action))
     {
         checkRange(101, 200);
     }
+
+    const std::string& getPath() const noexcept { return path; }
+    const std::string& getOperation() const noexcept { return operation; }
 };

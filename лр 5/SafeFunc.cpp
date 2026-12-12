@@ -1,39 +1,65 @@
 #include "SafeFunc.h"
 #include "Exc_Input.h"
+#include <algorithm>
 #include <cctype>
 #include <charconv>
 #include <cmath>
 #include <iostream>
+#include <type_traits>
 
 using namespace std;
 
 namespace
 {
+    void require(bool condition, ErrorCode code, const char* message, const string& field)
+    {
+        if (!condition)
+            throw Exc_input(code, message, field);
+    }
+
+    template <typename T>
+    T parseNumber(const string& text, const string& field)
+    {
+        T value{};
+        const char* end = text.data() + text.size();
+        const auto result = from_chars(text.data(), end, value);
+        require(result.ec != errc::result_out_of_range, ErrorCode::NumberOutOfRange,
+                "Number is out of range.", field);
+        require(result.ec == errc{} && result.ptr == end && isfinite(value), ErrorCode::InvalidNumber,
+                is_integral_v<T> ? "Enter a whole number." : "Enter a finite number, e.g. 125.50.", field);
+        require(value >= 0, ErrorCode::NumberOutOfRange, "Number must be non-negative.", field);
+        return value;
+    }
+
     template <typename Parser>
-    auto readValue(istream& is, const char* prompt, Parser parse)
+    auto readValue(istream& is, const string& field, Parser parse)
     {
         const bool interactive = &is == &cin;
         while (true)
         {
-            if (interactive)
-                cout << prompt;
+            if (interactive && !field.empty())
+                cout << "Input " << field << ": ";
 
+            // Отмена и ошибки потока не должны приводить к повторному запросу.
             string line;
             if (!getline(is, line))
-                throw Exc_input(Exc_input::ReadFailed, "Input ended or could not be read.");
+            {
+                if (interactive && is.eof() && !is.bad())
+                    throw Exc_input(ErrorCode::InputCancelled, "End of input.", field);
+                throw Exc_input(ErrorCode::InputReadFailed, "Could not read the next field.", field);
+            }
+            if (!line.empty() && line.back() == '\r')
+                line.pop_back();
+            if (interactive && line == ":q")
+                throw Exc_input(ErrorCode::InputCancelled, "Input cancelled.", field);
 
             try
             {
-                const auto first = line.find_first_not_of(" \t\r");
-                if (first == string::npos)
-                    throw Exc_input(Exc_input::EmptyLine, "The line is empty.");
-
-                const auto last = line.find_last_not_of(" \t\r");
-                return parse(line.substr(first, last - first + 1));
+                return parse(line, field);
             }
             catch (const Exc_input& error)
             {
-                // Повторный ввод возможен только с клавиатуры. В файле следующая строка — уже другое поле.
+                // В файле следующая строка — уже другое поле.
                 if (!interactive)
                     throw;
                 cout << error << '\n';
@@ -42,49 +68,37 @@ namespace
     }
 }
 
-int input_int(istream& is, const char* prompt)
+int input_int(istream& is, const string& field)
 {
-    return readValue(is, prompt, [](const string& text) {
-        int value = 0;
-        const char* end = text.data() + text.size();
-        const auto result = from_chars(text.data(), end, value);
-        if (result.ec == errc::result_out_of_range)
-            throw Exc_input(Exc_input::NumberOutOfRange, "Integer is out of range.");
-        if (result.ec != errc{} || result.ptr != end || text.front() == '-')
-            throw Exc_input(Exc_input::InvalidInteger, "Enter a non-negative integer.");
-        return value;
+    return readValue(is, field, parseNumber<int>);
+}
+
+double input_double(istream& is, const string& field)
+{
+    return readValue(is, field, [&is](string text, const string& name) {
+        if (&is == &cin)
+            replace(text.begin(), text.end(), ',', '.');
+        return parseNumber<double>(text, name);
     });
 }
 
-double input_double(istream& is, const char* prompt)
+string input_string(istream& is, const string& field)
 {
-    return readValue(is, prompt, [](const string& text) {
-        double value = 0;
-        const char* end = text.data() + text.size();
-        const auto result = from_chars(text.data(), end, value, chars_format::fixed);
-        if (result.ec == errc::result_out_of_range)
-            throw Exc_input(Exc_input::NumberOutOfRange, "Decimal number is out of range.");
-        if (result.ec != errc{} || result.ptr != end || text.front() == '-' || !isfinite(value))
-            throw Exc_input(Exc_input::InvalidDecimal, "Enter a non-negative number, e.g. 125.50.");
-        return value;
-    });
-}
-
-string input_string(istream& is, const char* prompt)
-{
-    return readValue(is, prompt, [](string text) {
+    return readValue(is, field, [](const string& text, const string& name) {
+        const auto first = text.find_first_not_of(' ');
+        require(first != string::npos, ErrorCode::InvalidText, "The line is empty.", name);
         for (char ch : text)
         {
-            if (!isalpha(static_cast<unsigned char>(ch)) && ch != ' ' && ch != ',' && ch != '.')
-                throw Exc_input(Exc_input::InvalidText, "Use letters, spaces, commas and periods only.");
+            require(isalpha(static_cast<unsigned char>(ch)) || ch == ' ' || ch == ',' || ch == '.',
+                    ErrorCode::InvalidText, "Use letters, spaces, commas and periods only.", name);
         }
-        return text;
+        return text.substr(first, text.find_last_not_of(' ') - first + 1);
     });
 }
 
-bool input_bool(istream& is, const char* prompt)
+bool input_bool(istream& is, const string& field)
 {
-    return readValue(is, prompt, [](string text) {
+    return readValue(is, field, [](string text, const string& name) {
         for (char& ch : text)
             ch = static_cast<char>(tolower(static_cast<unsigned char>(ch)));
 
@@ -92,6 +106,6 @@ bool input_bool(istream& is, const char* prompt)
             return true;
         if (text == "0" || text == "false" || text == "no" || text == "n")
             return false;
-        throw Exc_input(Exc_input::InvalidBoolean, "Enter 1/0, true/false, y/n or yes/no.");
+        throw Exc_input(ErrorCode::InvalidText, "Enter 1/0, true/false, y/n or yes/no.", name);
     });
 }
