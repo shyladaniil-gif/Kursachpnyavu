@@ -1,5 +1,5 @@
 #include "Clock.h"
-#include "Exc_input.h"
+#include "Exc_Input.h"
 #include "SafeFunc.h"
 #include <iomanip>
 #include <cstring>
