@@ -74,36 +74,39 @@ static bool parseBool(const std::string& text, const std::string& field, bool)
                     "Enter 1/0, true/false, y/n or yes/no.", field);
 }
 
-template <typename T>
-static T readValue(std::istream& is, const std::string& field,
-                   T (*parse)(const std::string&, const std::string&, bool))
+static std::string readLine(std::istream& is, const std::string& field)
+{
+    const bool interactive = &is == &std::cin;
+    if (interactive && !field.empty())
+        std::cout << "Input " << field << ": ";
+
+    std::string line;
+    if (!std::getline(is, line))
+    {
+        if (interactive && is.eof() && !is.bad())
+            throw Exc_input(ErrorCode::InputCancelled, "End of input.", field);
+        throw Exc_input(ErrorCode::InputReadFailed, "Could not read the next field.", field);
+    }
+    if (!line.empty() && line.back() == '\r')
+        line.pop_back();
+    if (interactive && line == ":q")
+        throw Exc_input(ErrorCode::InputCancelled, "Input cancelled.", field);
+    return line;
+}
+
+int input_int(std::istream& is, const std::string& field)
 {
     const bool interactive = &is == &std::cin;
     while (true)
     {
-        if (interactive && !field.empty())
-            std::cout << "Input " << field << ": ";
-
-        // Отмена и ошибки потока не должны приводить к повторному запросу.
-        std::string line;
-        if (!std::getline(is, line))
-        {
-            if (interactive && is.eof() && !is.bad())
-                throw Exc_input(ErrorCode::InputCancelled, "End of input.", field);
-            throw Exc_input(ErrorCode::InputReadFailed, "Could not read the next field.", field);
-        }
-        if (!line.empty() && line.back() == '\r')
-            line.pop_back();
-        if (interactive && line == ":q")
-            throw Exc_input(ErrorCode::InputCancelled, "Input cancelled.", field);
-
+        const std::string line = readLine(is, field);
         try
         {
-            return parse(line, field, interactive);
+            return parseInt(line, field, interactive);
         }
         catch (const Exc_input& error)
         {
-            // В файле следующая строка — уже другое поле.
+            // В файле следующая строка — уже другое поле, поэтому повторного запроса нет.
             if (!interactive)
                 throw;
             std::cout << error << '\n';
@@ -111,22 +114,59 @@ static T readValue(std::istream& is, const std::string& field,
     }
 }
 
-int input_int(std::istream& is, const std::string& field)
-{
-    return readValue<int>(is, field, parseInt);
-}
-
 double input_double(std::istream& is, const std::string& field)
 {
-    return readValue<double>(is, field, parseDouble);
+    const bool interactive = &is == &std::cin;
+    while (true)
+    {
+        const std::string line = readLine(is, field);
+        try
+        {
+            return parseDouble(line, field, interactive);
+        }
+        catch (const Exc_input& error)
+        {
+            if (!interactive)
+                throw;
+            std::cout << error << '\n';
+        }
+    }
 }
 
 std::string input_string(std::istream& is, const std::string& field)
 {
-    return readValue<std::string>(is, field, parseString);
+    const bool interactive = &is == &std::cin;
+    while (true)
+    {
+        const std::string line = readLine(is, field);
+        try
+        {
+            return parseString(line, field, interactive);
+        }
+        catch (const Exc_input& error)
+        {
+            if (!interactive)
+                throw;
+            std::cout << error << '\n';
+        }
+    }
 }
 
 bool input_bool(std::istream& is, const std::string& field)
 {
-    return readValue<bool>(is, field, parseBool);
+    const bool interactive = &is == &std::cin;
+    while (true)
+    {
+        const std::string line = readLine(is, field);
+        try
+        {
+            return parseBool(line, field, interactive);
+        }
+        catch (const Exc_input& error)
+        {
+            if (!interactive)
+                throw;
+            std::cout << error << '\n';
+        }
+    }
 }
