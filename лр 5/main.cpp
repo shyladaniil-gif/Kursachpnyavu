@@ -61,7 +61,7 @@ namespace
     }
 }
 
-int main(int argc, char* argv[])
+static int runApplication(int argc, char* argv[])
 {
     try
     {
@@ -103,4 +103,9 @@ int main(int argc, char* argv[])
         return 1;
     }
     return 0;
+}
+
+int main(int argc, char* argv[])
+{
+    return runApplication(argc, argv);
 }
