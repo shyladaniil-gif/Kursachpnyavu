@@ -10,7 +10,7 @@ class MyException : public std::runtime_error
 {
 private:
     const int code;
-    char shortMessage[80]{};
+    std::string shortMessage;
 
     virtual void printContext(std::ostream& os) const = 0;
 
@@ -19,11 +19,11 @@ protected:
         : std::runtime_error(text), code(errorCode)
     {
         // what() возвращает полный текст. Краткую копию не обрываем внутри символа UTF-8.
-        auto length = std::min(text.size(), sizeof(shortMessage) - 1);
+        auto length = std::min(text.size(), std::size_t{79});
         while (length > 0 && length < text.size() &&
                (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80)
             --length;
-        std::copy_n(text.data(), length, shortMessage);
+        shortMessage = text.substr(0, length);
     }
 
     void checkRange(int first, int last) const
@@ -35,7 +35,7 @@ protected:
 
 public:
     int getCode() const noexcept { return code; }
-    const char* getShortMessage() const noexcept { return shortMessage; }
+    const std::string& getShortMessage() const noexcept { return shortMessage; }
 
     friend std::ostream& operator<<(std::ostream& os, const MyException& error)
     {

@@ -1,6 +1,6 @@
 # ЛР 5. Обработка исключений
 
-`MyException` наследует `std::runtime_error`: метод `what()` возвращает полный текст ошибки. В `MyException` хранятся числовой код и краткое сообщение в массиве из 80 байт. Для завершающего нуля оставляется один байт, а граница краткой строки не разрывает символ UTF-8.
+`MyException` наследует `std::runtime_error`: метод `what()` возвращает полный текст ошибки. В `MyException` хранятся числовой код и краткое сообщение типа `std::string` (не более 79 байт). Граница краткой строки не разрывает символ UTF-8.
 
 ```mermaid
 classDiagram
@@ -10,7 +10,7 @@ classDiagram
     class MyException {
         <<abstract>>
         -int code
-        -char shortMessage[80]
+        -string shortMessage
         +getCode() int
         +getShortMessage()
     }
