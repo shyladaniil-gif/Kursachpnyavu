@@ -8,39 +8,12 @@
 
 using namespace std;
 
-static Clock choose_type(Clock& w)
-{
-	cout << "Choose type of clock\n";
-	cout << "1 - SmartWatch\n";
-	cout << "2 - WallClock\n";
-	cout << "3 - WristWatch\n";
-	int choice;
-	cin >> choice;
-	switch (choice)
-	{
-	case 1:
-	{
-		SmartWatch tmp;
-		break;
-	}
-	case 2:
-	{
-		WallClock tmp;
-		break;
-	}
-	case 3:
-	{
-		WristWatch tmp;
-		break;
-	}
-	}
-}
-
-static void menu()
+template <typename T>
+static bool menu()
 {
 	int choice;
 
-	BinaryTree* watches = choose_type();
+	BinaryTree<T> watches;
 
 	puts("========================");
 
@@ -52,20 +25,20 @@ static void menu()
 		cout << "4 - Find clock\n";
 		cout << "5 - Choose type of watch\n";
 		cout << "0 - Exit" << endl;
-		
+
 		cin >> choice;
 
 		switch (choice)
 		{
 		case 0:
 			puts("========================");
-			return;
+			return false;
 		case 1:
 		{
-			WristWatch tmp;
-			cin >> tmp;
+			T clock;
+			cin >> clock;
 
-			if (watches.add(tmp))
+			if (watches.add(clock))
 				std::cout << "Clock added\n";
 			else
 				std::cout << "Clock with this name already exists\n";
@@ -75,10 +48,10 @@ static void menu()
 		}
 		case 2:
 		{
-			WristWatch del;
-			cin >> del;
+			T clock;
+			cin >> clock;
 
-			if (watches.remove(del))
+			if (watches.remove(clock))
 				std::cout << "Clock removed\n";
 			else
 				std::cout << "Clock not found\n";
@@ -93,10 +66,10 @@ static void menu()
 		}
 		case 4:
 		{
-			WristWatch key;
+			T key;
 			cin >> key;
 
-			const WristWatch* found = watches.find(key);
+			const T* found = watches.find(key);
 			if (found)
 			{
 				cout << "Clock found :" << endl;
@@ -111,14 +84,45 @@ static void menu()
 		}
 		case 5:
 		{
-			choose_type();
+			return true;
 		}
 		}
 	}
 }
 
-int main() 
+static void choose_type()
 {
-	menu();
-    return 0;
+	cout << "Choose type of clock\n";
+	cout << "1 - SmartWatch\n";
+	cout << "2 - WallClock\n";
+	cout << "3 - WristWatch\n";
+	int choice;
+	cin >> choice;
+	switch (choice)
+	{
+	case 1:
+	{
+		if (!menu<SmartWatch>())
+			return;
+		break;
+	}
+	case 2:
+	{
+		if (!menu<WallClock>())
+			return;
+		break;
+	}
+	case 3:
+	{
+		if (!menu<WristWatch>())
+			return;
+		break;
+	}
+	}
+}
+
+int main()
+{
+	choose_type();
+	return 0;
 }

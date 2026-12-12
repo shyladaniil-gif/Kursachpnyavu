@@ -153,9 +153,12 @@ void BinaryTree<T>::print_sideways(const Node* node, int level) const
 
 	print_sideways(node->right, level + 1);
 
+	// Only the key is printed: the key identifies the node in the tree,
+	// and operator<< of a clock prints a whole table row, which breaks
+	// the structure view.
 	for (int i = 0; i < level; ++i)
-		std::cout << "\t";
-	std::cout << node->data << "\n";
+		std::cout << "    ";
+	std::cout << "+-- " << node->data.getBrand() << "\n";
 
 	print_sideways(node->left, level + 1);
 }

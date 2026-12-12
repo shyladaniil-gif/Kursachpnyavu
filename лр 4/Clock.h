@@ -19,6 +19,7 @@ public:
     void setPrice(double p);
 
     virtual void printTableHeader();
+    virtual void printRow();
 
     bool operator>(const Clock& other) const;
     bool operator<(const Clock& other) const;
