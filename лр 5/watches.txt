@@ -1,0 +1,8 @@
+Garmin
+349.90
+AMOLED
+yes
+Casio
+120
+LCD
+no

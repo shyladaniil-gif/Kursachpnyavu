@@ -1,131 +1,97 @@
-#include "Exc_Input.h"
 #include "SafeFunc.h"
+#include "Exc_Input.h"
+#include <cctype>
+#include <charconv>
+#include <cmath>
+#include <iostream>
 
 using namespace std;
 
-int input_int(istream& is)
+namespace
 {
-    while (true)
+    template <typename Parser>
+    auto readValue(istream& is, const char* prompt, Parser parse)
     {
-        try
+        const bool interactive = &is == &cin;
+        while (true)
         {
-            string tmp;
-            getline(is >> ws, tmp);
-            int len = tmp.length();
-            if (tmp.empty())
-                throw Exc_input("Line is empty");
+            if (interactive)
+                cout << prompt;
 
-            int num = 0;
+            string line;
+            if (!getline(is, line))
+                throw Exc_input(Exc_input::ReadFailed, "Input ended or could not be read.");
 
-            for (int i = 0; i < len; ++i)
+            try
             {
-                if (tmp[i] >= '0' && tmp[i] <= '9')
-                    num = num * 10 + (tmp[i] - '0');
-                else
-                    throw Exc_input("Only positive numbers are allowed");
+                const auto first = line.find_first_not_of(" \t\r");
+                if (first == string::npos)
+                    throw Exc_input(Exc_input::EmptyLine, "The line is empty.");
+
+                const auto last = line.find_last_not_of(" \t\r");
+                return parse(line.substr(first, last - first + 1));
             }
-            return num;
-        }
-        catch (const Exc_input& err)
-        {
-            cout << err.what() << endl;
+            catch (const Exc_input& error)
+            {
+                // Повторный ввод возможен только с клавиатуры. В файле следующая строка — уже другое поле.
+                if (!interactive)
+                    throw;
+                cout << error << '\n';
+            }
         }
     }
 }
 
-double input_double(istream& is)
+int input_int(istream& is, const char* prompt)
 {
-    while (true)
-    {
-        try
-        {
-            string tmp;
-            getline(is >> ws, tmp);
-            int len = tmp.length();
-
-            bool hasDot = false;
-            bool hasDigit = false;
-
-            for (size_t i = 0; i < len; ++i)
-            {
-                if (tmp[i] >= '0' && tmp[i] <= '9') {
-                    hasDigit = true;
-                }
-                else if (tmp[i] == '.' && !hasDot) {
-                    hasDot = true;
-                }
-                else {
-                    throw Exc_input("Only positive floating-point numbers are allowed");
-                }
-            }
-
-            if (!hasDigit) {
-                throw Exc_input("Number must contain at least one digit");
-            }
-
-            return std::stod(tmp);
-        }
-        catch (const Exc_input& err)
-        {
-            cout << err.what() << endl;
-        }
-    }
+    return readValue(is, prompt, [](const string& text) {
+        int value = 0;
+        const char* end = text.data() + text.size();
+        const auto result = from_chars(text.data(), end, value);
+        if (result.ec == errc::result_out_of_range)
+            throw Exc_input(Exc_input::NumberOutOfRange, "Integer is out of range.");
+        if (result.ec != errc{} || result.ptr != end || text.front() == '-')
+            throw Exc_input(Exc_input::InvalidInteger, "Enter a non-negative integer.");
+        return value;
+    });
 }
 
-std::string input_string(istream& is)
+double input_double(istream& is, const char* prompt)
 {
-    while (true)
-    {
-        try
-        {
-            string tmp;
-            getline(is >> ws, tmp);
-            int len = tmp.length();
-
-            for (size_t i = 0; i < len; ++i)
-            {
-                if (!(tmp[i] >= 'a' && tmp[i] <= 'z') && !(tmp[i] >= 'A' && tmp[i] <= 'Z') && tmp[i] != ' ' && tmp[i] != ',' && tmp[i] != '.')
-                {
-                    throw Exc_input("Only letters and delimiters ('.', ' ', ',') are allowed");
-                }
-            }
-            return tmp;
-        }
-        catch (const Exc_input& err)
-        {
-            cout << err.what() << endl;
-        }
-    }
+    return readValue(is, prompt, [](const string& text) {
+        double value = 0;
+        const char* end = text.data() + text.size();
+        const auto result = from_chars(text.data(), end, value, chars_format::fixed);
+        if (result.ec == errc::result_out_of_range)
+            throw Exc_input(Exc_input::NumberOutOfRange, "Decimal number is out of range.");
+        if (result.ec != errc{} || result.ptr != end || text.front() == '-' || !isfinite(value))
+            throw Exc_input(Exc_input::InvalidDecimal, "Enter a non-negative number, e.g. 125.50.");
+        return value;
+    });
 }
 
-bool input_bool(istream& is)
+string input_string(istream& is, const char* prompt)
 {
-    while (true)
-    {
-        try
+    return readValue(is, prompt, [](string text) {
+        for (char ch : text)
         {
-            string tmp;
-            getline(is >> ws, tmp);
-
-            for (size_t i = 0; i < tmp.length(); ++i)
-            {
-                tmp[i] = tolower(static_cast<unsigned char>(tmp[i]));
-            }
-
-            if (tmp == "1" || tmp == "true" || tmp == "yes" || tmp == "y")
-            {
-                return true;
-            }
-            if (tmp == "0" || tmp == "false" || tmp == "no" || tmp == "n")
-            {
-                return false;
-            }
-
-            throw Exc_input("Incorrect input. Enter 1/0, true/false, y/n, or yes/no");
+            if (!isalpha(static_cast<unsigned char>(ch)) && ch != ' ' && ch != ',' && ch != '.')
+                throw Exc_input(Exc_input::InvalidText, "Use letters, spaces, commas and periods only.");
         }
-        catch (const Exc_input& err)
-        {
-            cout << err.what() << endl;
-        }
-    }
+        return text;
+    });
+}
+
+bool input_bool(istream& is, const char* prompt)
+{
+    return readValue(is, prompt, [](string text) {
+        for (char& ch : text)
+            ch = static_cast<char>(tolower(static_cast<unsigned char>(ch)));
+
+        if (text == "1" || text == "true" || text == "yes" || text == "y")
+            return true;
+        if (text == "0" || text == "false" || text == "no" || text == "n")
+            return false;
+        throw Exc_input(Exc_input::InvalidBoolean, "Enter 1/0, true/false, y/n or yes/no.");
+    });
 }

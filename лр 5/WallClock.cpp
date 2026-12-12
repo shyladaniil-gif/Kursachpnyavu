@@ -38,8 +38,7 @@ ostream& operator<<(ostream& os, const WallClock& wc)
 istream& operator>>(istream& is, WallClock& wc)
 {
     is >> static_cast<MechanicalClock&>(wc);
-    cout << "Input diameter: ";
-    wc.diameter = input_double(is);
+    wc.diameter = input_double(is, "Input diameter: ");
     return is;
 }
 

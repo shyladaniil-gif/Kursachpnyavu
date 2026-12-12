@@ -1,8 +1,6 @@
 #include "Clock.h"
-#include "Exc_Input.h"
 #include "SafeFunc.h"
 #include <iomanip>
-#include <cstring>
 using namespace std;
 
 Clock::Clock() : brand("Unknown"), price(0.0) 
@@ -47,10 +45,8 @@ ostream& operator<<(ostream& os, const Clock& c)
 
 istream& operator>>(istream& is, Clock& c)
 {
-    cout << "input brand: ";
-    c.brand = input_string(is);
-    cout << "input price: ";
-    c.price = input_int(is);
+    c.brand = input_string(is, "input brand: ");
+    c.price = input_double(is, "input price: ");
     return is;
 }
 

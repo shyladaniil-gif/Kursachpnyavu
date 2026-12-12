@@ -1,8 +1,9 @@
 #pragma once
-#include <iostream>
+
+#include <istream>
 #include <string>
 
-int input_int(std::istream& is);
-double input_double(std::istream& is);
-std::string input_string(std::istream& is);
-bool input_bool(std::istream& is);
+int input_int(std::istream& is, const char* prompt = "");
+double input_double(std::istream& is, const char* prompt = "");
+std::string input_string(std::istream& is, const char* prompt = "");
+bool input_bool(std::istream& is, const char* prompt = "");
