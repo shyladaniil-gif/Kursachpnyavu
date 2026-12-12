@@ -48,4 +48,4 @@ public:
 	bool is_empty() const;
 };
 
-//#include "BinaryTree.tpp"
+#include "BinaryTree.tpp"
