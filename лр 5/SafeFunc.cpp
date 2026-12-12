@@ -7,105 +7,126 @@
 #include <iostream>
 #include <type_traits>
 
-using namespace std;
-
-namespace
+static void requireInput(bool condition, ErrorCode code, const char* message,
+                         const std::string& field)
 {
-    void require(bool condition, ErrorCode code, const char* message, const string& field)
-    {
-        if (!condition)
-            throw Exc_input(code, message, field);
-    }
+    if (!condition)
+        throw Exc_input(code, message, field);
+}
 
-    template <typename T>
-    T parseNumber(const string& text, const string& field)
-    {
-        T value{};
-        const char* end = text.data() + text.size();
-        const auto result = from_chars(text.data(), end, value);
-        require(result.ec != errc::result_out_of_range, ErrorCode::NumberOutOfRange,
-                "Number is out of range.", field);
-        require(result.ec == errc{} && result.ptr == end && isfinite(value), ErrorCode::InvalidNumber,
-                is_integral_v<T> ? "Enter a whole number." : "Enter a finite number, e.g. 125.50.", field);
-        require(value >= 0, ErrorCode::NumberOutOfRange, "Number must be non-negative.", field);
-        return value;
-    }
+template <typename T>
+static T parseNumber(const std::string& text, const std::string& field)
+{
+    T value{};
+    const char* end = text.data() + text.size();
+    const auto result = std::from_chars(text.data(), end, value);
+    requireInput(result.ec != std::errc::result_out_of_range, ErrorCode::NumberOutOfRange,
+                 "Number is out of range.", field);
+    requireInput(result.ec == std::errc{} && result.ptr == end && std::isfinite(value),
+                 ErrorCode::InvalidNumber,
+                 std::is_integral_v<T> ? "Enter a whole number."
+                                       : "Enter a finite number, e.g. 125.50.",
+                 field);
+    requireInput(value >= 0, ErrorCode::NumberOutOfRange,
+                 "Number must be non-negative.", field);
+    return value;
+}
 
-    template <typename Parser>
-    auto readValue(istream& is, const string& field, Parser parse)
+static int parseInt(const std::string& text, const std::string& field, bool)
+{
+    return parseNumber<int>(text, field);
+}
+
+static double parseDouble(const std::string& text, const std::string& field, bool interactive)
+{
+    std::string normalized = text;
+    if (interactive)
+        std::replace(normalized.begin(), normalized.end(), ',', '.');
+    return parseNumber<double>(normalized, field);
+}
+
+static std::string parseString(const std::string& text, const std::string& field, bool)
+{
+    const auto first = text.find_first_not_of(' ');
+    requireInput(first != std::string::npos, ErrorCode::InvalidText,
+                 "The line is empty.", field);
+    for (char ch : text)
     {
-        const bool interactive = &is == &cin;
-        while (true)
+        requireInput(std::isalpha(static_cast<unsigned char>(ch)) || ch == ' ' ||
+                         ch == ',' || ch == '.',
+                     ErrorCode::InvalidText,
+                     "Use letters, spaces, commas and periods only.", field);
+    }
+    return text.substr(first, text.find_last_not_of(' ') - first + 1);
+}
+
+static bool parseBool(const std::string& text, const std::string& field, bool)
+{
+    std::string normalized = text;
+    for (char& ch : normalized)
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+
+    if (normalized == "1" || normalized == "true" || normalized == "yes" || normalized == "y")
+        return true;
+    if (normalized == "0" || normalized == "false" || normalized == "no" || normalized == "n")
+        return false;
+    throw Exc_input(ErrorCode::InvalidText,
+                    "Enter 1/0, true/false, y/n or yes/no.", field);
+}
+
+template <typename T>
+static T readValue(std::istream& is, const std::string& field,
+                   T (*parse)(const std::string&, const std::string&, bool))
+{
+    const bool interactive = &is == &std::cin;
+    while (true)
+    {
+        if (interactive && !field.empty())
+            std::cout << "Input " << field << ": ";
+
+        // Отмена и ошибки потока не должны приводить к повторному запросу.
+        std::string line;
+        if (!std::getline(is, line))
         {
-            if (interactive && !field.empty())
-                cout << "Input " << field << ": ";
+            if (interactive && is.eof() && !is.bad())
+                throw Exc_input(ErrorCode::InputCancelled, "End of input.", field);
+            throw Exc_input(ErrorCode::InputReadFailed, "Could not read the next field.", field);
+        }
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        if (interactive && line == ":q")
+            throw Exc_input(ErrorCode::InputCancelled, "Input cancelled.", field);
 
-            // Отмена и ошибки потока не должны приводить к повторному запросу.
-            string line;
-            if (!getline(is, line))
-            {
-                if (interactive && is.eof() && !is.bad())
-                    throw Exc_input(ErrorCode::InputCancelled, "End of input.", field);
-                throw Exc_input(ErrorCode::InputReadFailed, "Could not read the next field.", field);
-            }
-            if (!line.empty() && line.back() == '\r')
-                line.pop_back();
-            if (interactive && line == ":q")
-                throw Exc_input(ErrorCode::InputCancelled, "Input cancelled.", field);
-
-            try
-            {
-                return parse(line, field);
-            }
-            catch (const Exc_input& error)
-            {
-                // В файле следующая строка — уже другое поле.
-                if (!interactive)
-                    throw;
-                cout << error << '\n';
-            }
+        try
+        {
+            return parse(line, field, interactive);
+        }
+        catch (const Exc_input& error)
+        {
+            // В файле следующая строка — уже другое поле.
+            if (!interactive)
+                throw;
+            std::cout << error << '\n';
         }
     }
 }
 
-int input_int(istream& is, const string& field)
+int input_int(std::istream& is, const std::string& field)
 {
-    return readValue(is, field, parseNumber<int>);
+    return readValue<int>(is, field, parseInt);
 }
 
-double input_double(istream& is, const string& field)
+double input_double(std::istream& is, const std::string& field)
 {
-    return readValue(is, field, [&is](string text, const string& name) {
-        if (&is == &cin)
-            replace(text.begin(), text.end(), ',', '.');
-        return parseNumber<double>(text, name);
-    });
+    return readValue<double>(is, field, parseDouble);
 }
 
-string input_string(istream& is, const string& field)
+std::string input_string(std::istream& is, const std::string& field)
 {
-    return readValue(is, field, [](const string& text, const string& name) {
-        const auto first = text.find_first_not_of(' ');
-        require(first != string::npos, ErrorCode::InvalidText, "The line is empty.", name);
-        for (char ch : text)
-        {
-            require(isalpha(static_cast<unsigned char>(ch)) || ch == ' ' || ch == ',' || ch == '.',
-                    ErrorCode::InvalidText, "Use letters, spaces, commas and periods only.", name);
-        }
-        return text.substr(first, text.find_last_not_of(' ') - first + 1);
-    });
+    return readValue<std::string>(is, field, parseString);
 }
 
-bool input_bool(istream& is, const string& field)
+bool input_bool(std::istream& is, const std::string& field)
 {
-    return readValue(is, field, [](string text, const string& name) {
-        for (char& ch : text)
-            ch = static_cast<char>(tolower(static_cast<unsigned char>(ch)));
-
-        if (text == "1" || text == "true" || text == "yes" || text == "y")
-            return true;
-        if (text == "0" || text == "false" || text == "no" || text == "n")
-            return false;
-        throw Exc_input(ErrorCode::InvalidText, "Enter 1/0, true/false, y/n or yes/no.", name);
-    });
+    return readValue<bool>(is, field, parseBool);
 }

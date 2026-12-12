@@ -5,8 +5,11 @@
 #include <cassert>
 #include <sstream>
 #include <type_traits>
+#include <utility>
 
 static_assert(std::is_base_of_v<std::runtime_error, MyException>);
+static_assert(std::is_same_v<
+    decltype(std::declval<const MyException&>().getShortMessage()), const std::string&>);
 
 // Проверяем весь диапазон и по одному недопустимому коду с каждой стороны.
 template <typename Error>
