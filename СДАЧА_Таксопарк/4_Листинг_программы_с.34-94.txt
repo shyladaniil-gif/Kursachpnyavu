@@ -1,0 +1,3868 @@
+==================== Algorithm.h ====================
+﻿#pragma once
+
+#include <iterator>
+
+// Lab 7. Class "Algorithm" - generalized algorithms written as templates
+// over iterator pairs. They work both with the Iterator of our Container
+// and with any STL iterators (std::set, std::vector, ...), just like the
+// standard generalized algorithms.
+class Algorithm
+{
+public:
+    // call op for every element
+    template <typename It, typename Op>
+    static Op for_each(It first, It last, Op op)
+    {
+        for (; first != last; ++first)
+            op(*first);
+        return op;
+    }
+
+    // search for a value
+    template <typename It, typename T>
+    static It find(It first, It last, const T& value)
+    {
+        for (; first != last; ++first)
+            if (*first == value)
+                return first;
+        return last;
+    }
+
+    // search for the first element satisfying the predicate
+    template <typename It, typename Pred>
+    static It find_if(It first, It last, Pred pred)
+    {
+        for (; first != last; ++first)
+            if (pred(*first))
+                return first;
+        return last;
+    }
+
+    // count elements equal to the value
+    template <typename It, typename T>
+    static int count(It first, It last, const T& value)
+    {
+        int result = 0;
+        for (; first != last; ++first)
+            if (*first == value)
+                ++result;
+        return result;
+    }
+
+    // count elements satisfying the predicate
+    template <typename It, typename Pred>
+    static int count_if(It first, It last, Pred pred)
+    {
+        int result = 0;
+        for (; first != last; ++first)
+            if (pred(*first))
+                ++result;
+        return result;
+    }
+
+    // filter: copy elements satisfying the predicate to out
+    template <typename It, typename Out, typename Pred>
+    static Out filter(It first, It last, Out out, Pred pred)
+    {
+        for (; first != last; ++first)
+            if (pred(*first))
+            {
+                *out = *first;
+                ++out;
+            }
+        return out;
+    }
+
+    // minimum / maximum element
+    template <typename It>
+    static It min_element(It first, It last)
+    {
+        It result = first;
+        if (first == last)
+            return last;
+        for (; first != last; ++first)
+            if (*first < *result)
+                result = first;
+        return result;
+    }
+
+    template <typename It>
+    static It max_element(It first, It last)
+    {
+        It result = first;
+        if (first == last)
+            return last;
+        for (; first != last; ++first)
+            if (*result < *first)
+                result = first;
+        return result;
+    }
+
+    // check order and universal properties
+    template <typename It>
+    static bool is_sorted(It first, It last)
+    {
+        if (first == last)
+            return true;
+        It next = first;
+        for (++next; next != last; ++first, ++next)
+            if (*next < *first)
+                return false;
+        return true;
+    }
+
+    template <typename It, typename Pred>
+    static bool all_of(It first, It last, Pred pred)
+    {
+        for (; first != last; ++first)
+            if (!pred(*first))
+                return false;
+        return true;
+    }
+
+    template <typename It, typename Pred>
+    static bool any_of(It first, It last, Pred pred)
+    {
+        for (; first != last; ++first)
+            if (pred(*first))
+                return true;
+        return false;
+    }
+
+    template <typename It, typename Pred>
+    static bool none_of(It first, It last, Pred pred)
+    {
+        return !any_of(first, last, pred);
+    }
+};
+
+==================== Car.cpp ====================
+﻿#include "Car.h"
+#include "ErrorCode.h"
+
+using namespace std;
+
+Car::Car() : model("Unknown"), fuelType(0), fuelConsumption(0.0)
+{
+    cout << "constructor Car (Default)" << endl;
+}
+
+Car::Car(const string& brand, const string& color, int year, double mileage,
+    const string& model, int fuelType, double fuelConsumption)
+    : Vehicle(brand, color, year, mileage),
+    model(model), fuelType(fuelType), fuelConsumption(fuelConsumption)
+{
+    cout << "constructor Car (Custom)" << endl;
+}
+
+Car::~Car()
+{
+    cout << "destructor Car" << endl;
+}
+
+string Car::getModel() const
+{
+    return model;
+}
+
+void Car::setModel(const string& value)
+{
+    model = value;
+}
+
+int Car::getFuelType() const
+{
+    return fuelType;
+}
+
+void Car::setFuelType(int value)
+{
+    fuelType = value;
+}
+
+double Car::getFuelConsumption() const
+{
+    return fuelConsumption;
+}
+
+void Car::setFuelConsumption(double value)
+{
+    fuelConsumption = value;
+}
+
+const char* Car::fuel_name(int fuelType)
+{
+    static const char* names[] = { "Petrol", "Diesel", "Gas", "Electric", "Hybrid" };
+    if (fuelType < 0 || fuelType > 4)
+        return "Unknown";
+    return names[fuelType];
+}
+
+int Car::forced_fuel_type() const
+{
+    return -1;   // any fuel type can be chosen
+}
+
+const char* Car::type_name() const
+{
+    return "Car";
+}
+
+void Car::input(istream& is)
+{
+    Vehicle::input(is);
+    model = read_code(is, "input model: ",
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 31);
+    int forced = forced_fuel_type();
+    if (forced >= 0)
+    {
+        // e.g. an electric car: the fuel type is not chosen, it is fixed
+        fuelType = forced;
+        cout << "fuel type:  " << fuel_name(fuelType) << " (fixed for this car type)\n";
+    }
+    else
+    {
+        fuelType = static_cast<int>(SafeInput::read_int(is,
+            "input fuel type (0 petrol, 1 diesel, 2 gas, 3 electric, 4 hybrid): ", 0, 4));
+    }
+    fuelConsumption = SafeInput::read_real(is, "input fuel consumption (l/100km): ", 0.1, 100.0);
+}
+
+void Car::print_full(ostream& os) const
+{
+    Vehicle::print_full(os);
+    os << "model:      " << model << "\n";
+    os << "fuel:       " << fuel_name(fuelType) << "\n";
+    os << "consumption:" << fuelConsumption << " l/100km\n";
+}
+
+==================== Car.h ====================
+﻿#pragma once
+
+#include "Vehicle.h"
+
+// Fuel types (the code is stored in the files).
+enum : int
+{
+    FUEL_PETROL = 0,
+    FUEL_DIESEL = 1,
+    FUEL_GAS = 2,
+    FUEL_ELECTRIC = 3,
+    FUEL_HYBRID = 4
+};
+
+// Kursach. Level 2 of the hierarchy: a passenger car.
+class Car : public Vehicle
+{
+protected:
+    std::string model;
+    int fuelType;            // 0 petrol, 1 diesel, 2 gas, 3 electric, 4 hybrid
+    double fuelConsumption;  // l/100 km (kWh/100 km for electric)
+
+public:
+    Car();
+    Car(const std::string& brand, const std::string& color, int year, double mileage,
+        const std::string& model, int fuelType, double fuelConsumption);
+    ~Car() override;
+
+    std::string getModel() const;
+    void setModel(const std::string& value);
+    int getFuelType() const;
+    void setFuelType(int value);
+    double getFuelConsumption() const;
+    void setFuelConsumption(double value);
+
+    static const char* fuel_name(int fuelType);
+
+    // An electric car always runs on electricity: it returns FUEL_ELECTRIC,
+    // and the input code then does not offer a fuel choice. The base
+    // implementation returns -1 (free choice of any fuel type).
+    virtual int forced_fuel_type() const;
+
+    const char* type_name() const override;
+    void input(std::istream& is) override;
+    void print_full(std::ostream& os) const override;
+};
+
+==================== CarItem.cpp ====================
+﻿#include "CarItem.h"
+
+using namespace std;
+
+CarItem::CarItem()
+{
+}
+
+CarItem::CarItem(const string& key, TaxiCar* object) : key(key), object(object)
+{
+}
+
+CarItem::CarItem(const string& key, shared_ptr<TaxiCar> object) : key(key), object(std::move(object))
+{
+}
+
+CarItem::CarItem(const string& key) : key(key)
+{
+}
+
+string CarItem::getKey() const
+{
+    return key;
+}
+
+TaxiCar* CarItem::get() const
+{
+    return object.get();
+}
+
+bool CarItem::operator<(const CarItem& other) const
+{
+    return key < other.key;
+}
+
+bool CarItem::operator>(const CarItem& other) const
+{
+    return key > other.key;
+}
+
+bool CarItem::operator==(const CarItem& other) const
+{
+    return key == other.key;
+}
+
+ostream& operator<<(ostream& os, const CarItem& item)
+{
+    if (item.object)
+        item.object->print_row(os);
+    else
+        os << item.key << " <no object>";
+    return os;
+}
+
+==================== CarItem.h ====================
+﻿#pragma once
+
+#include "TaxiCar.h"
+#include <memory>
+#include <iostream>
+
+// Kursach. Record for the containers: the unique key (state number) and an
+// object of the inheritance hierarchy. Comparison operators compare by key
+// only, so the key stays unique and search is performed by key (as in
+// lab 8, where the element of std::set was the whole record).
+class CarItem
+{
+private:
+    std::string key;              // state number
+    std::shared_ptr<TaxiCar> object;
+
+public:
+    CarItem();
+    CarItem(const std::string& key, TaxiCar* object);
+    CarItem(const std::string& key, std::shared_ptr<TaxiCar> object);
+    explicit CarItem(const std::string& key);   // key-only record for searching
+
+    std::string getKey() const;
+    TaxiCar* get() const;
+
+    bool operator<(const CarItem& other) const;
+    bool operator>(const CarItem& other) const;
+    bool operator==(const CarItem& other) const;
+
+    friend std::ostream& operator<<(std::ostream& os, const CarItem& item);
+};
+
+==================== Container.h ====================
+﻿#pragma once
+
+#include <iostream>
+
+template <typename T>
+class Iterator;
+
+// Lab 7. Class "Container" - a binary search tree, reworked from the
+// template class of lab 4: nodes now keep parent links (needed by the
+// iterator), and traversal is done through the Iterator class.
+template <typename T>
+class Container
+{
+public:
+    struct Node
+    {
+        T data;
+        Node* right;
+        Node* left;
+        Node* parent;
+
+        Node(const T& value, Node* parent = nullptr)
+            : data(value), right(nullptr), left(nullptr), parent(parent)
+        {
+            std::cout << "constructor Node" << std::endl;
+        }
+
+        ~Node()
+        {
+            std::cout << "destructor Node" << std::endl;
+        }
+    };
+
+private:
+    Node* root;
+    int count;
+
+    Node* copy_node(const Node* other, Node* parent) const;
+    void clear_node(Node* node);
+    Node* insert_node(Node* node, Node* parent, const T& value, bool& added);
+    Node* remove_node(Node* node, const T& value, bool& removed);
+    const Node* find_node(const Node* node, const T& value) const;
+    void print_in_order(const Node* node) const;
+    void print_sideways(const Node* node, int level = 0) const;
+
+public:
+    static Node* min_node(Node* node);
+    static Node* max_node(Node* node);
+
+    Container();
+    Container(const Container& other);
+    ~Container();
+
+    Container& operator=(const Container& other);
+
+    bool add(const T& value);
+    bool remove(const T& value);
+    const T* find(const T& value) const;
+    void print() const;
+    void clear();
+    int size() const;
+    bool is_empty() const;
+
+    // traversal through the Iterator class (in-order, sorted by key)
+    Iterator<T> begin() const;
+    Iterator<T> end() const;
+};
+
+#include "Container.tpp"
+
+==================== ElectricTaxi.cpp ====================
+﻿#include "ElectricTaxi.h"
+
+using namespace std;
+
+ElectricTaxi::ElectricTaxi() : batteryCapacity(60.0)
+{
+    cout << "constructor ElectricTaxi" << endl;
+}
+
+ElectricTaxi::ElectricTaxi(const string& brand, const string& color, int year, double mileage,
+    const string& model, int fuelType, double fuelConsumption,
+    const string& stateNumber, const string& vin, const Date& insuranceEnd,
+    int status, double tariff, double batteryCapacity)
+    : TaxiCar(brand, color, year, mileage, model, fuelType, fuelConsumption,
+        stateNumber, vin, insuranceEnd, status, tariff),
+    batteryCapacity(batteryCapacity)
+{
+    cout << "constructor ElectricTaxi (Custom)" << endl;
+}
+
+ElectricTaxi::~ElectricTaxi()
+{
+    cout << "destructor ElectricTaxi" << endl;
+}
+
+double ElectricTaxi::getExtra() const
+{
+    return batteryCapacity;
+}
+
+void ElectricTaxi::setExtra(double value)
+{
+    batteryCapacity = value;
+}
+
+const char* ElectricTaxi::extra_name() const
+{
+    return "battery, kWh";
+}
+
+const char* ElectricTaxi::type_name() const
+{
+    return "Electric";
+}
+
+int32_t ElectricTaxi::type_code() const
+{
+    return TYPE_ELECTRIC;
+}
+
+TaxiCar* ElectricTaxi::clone() const
+{
+    return new ElectricTaxi(*this);
+}
+
+int ElectricTaxi::forced_fuel_type() const
+{
+    return FUEL_ELECTRIC;   // choosing the fuel type makes no sense here
+}
+
+bool ElectricTaxi::has_eco_discount() const
+{
+    return true;
+}
+
+double ElectricTaxi::cost_per_km() const
+{
+    return tariff * 0.9;   // eco discount 10%
+}
+
+void ElectricTaxi::input(istream& is)
+{
+    TaxiCar::input(is);
+    batteryCapacity = SafeInput::read_real(is, "input battery capacity (kWh): ", 5.0, 300.0);
+}
+
+void ElectricTaxi::print_full(ostream& os) const
+{
+    TaxiCar::print_full(os);
+    os << "battery:    " << batteryCapacity << " kWh\n";
+}
+
+==================== ElectricTaxi.h ====================
+﻿#pragma once
+
+#include "TaxiCar.h"
+
+// Kursach. Level 4 of the hierarchy: electric taxi (extra field - battery
+// capacity). Overrides the polymorphic cost operation: electric taxis get
+// an eco discount, which is used by the for_each algorithm.
+class ElectricTaxi : public TaxiCar
+{
+private:
+    double batteryCapacity;   // kWh
+
+public:
+    ElectricTaxi();
+    ElectricTaxi(const std::string& brand, const std::string& color, int year, double mileage,
+        const std::string& model, int fuelType, double fuelConsumption,
+        const std::string& stateNumber, const std::string& vin, const Date& insuranceEnd,
+        int status, double tariff, double batteryCapacity);
+    ~ElectricTaxi() override;
+
+    double getExtra() const override;
+    void setExtra(double value) override;
+    const char* extra_name() const override;
+
+    const char* type_name() const override;
+    int32_t type_code() const override;
+    TaxiCar* clone() const override;
+
+    // an electric taxi always runs on electricity - the fuel type is fixed
+    int forced_fuel_type() const override;
+
+    bool has_eco_discount() const override;
+    double cost_per_km() const override;
+
+    void input(std::istream& is) override;
+    void print_full(std::ostream& os) const override;
+};
+
+==================== ErrorCode.h ====================
+﻿#pragma once
+
+enum ErrorCode : int
+{
+    INPUT_ERR_INVALID_LETTERS = 1,
+    INPUT_ERR_NOT_INTEGER = 2,
+    INPUT_ERR_NOT_REAL = 3,
+    INPUT_ERR_OUT_OF_RANGE = 4,
+    INPUT_ERR_DATE_FORMAT = 5,
+    INPUT_ERR_DATE_VALUE = 6,
+    INPUT_ERR_EMPTY = 7,
+    INPUT_ERR_EOF = 8,
+    INPUT_ERR_NOT_BOOL = 9,
+
+
+    FileOpen = 101,
+    FileRead = 102,
+    FileWrite = 103,
+    FileFormat = 105,
+
+    ContainerEmpty = 201,
+    ContainerIndex = 202
+};
+==================== Exc_Input.h ====================
+﻿#pragma once
+
+#include "MyException.h"
+#include <utility>
+
+class Exc_input final : public MyException
+{
+private:
+    std::string input_value;
+public:
+    Exc_input(int code, const char* message, const char* value) : MyException(code, message), input_value(value)
+    {}
+
+    std::string get_input_value() const
+    {
+        return input_value;
+    }
+
+    void print(std::ostream& stream) const override
+    {
+        MyException::print(stream);
+        stream << " (input: \"" << this->input_value << "\")";
+    }
+};
+==================== Exc_container.h ====================
+﻿#pragma once
+
+#include "MyException.h"
+#include <cstddef>
+#include <utility>
+
+class Exc_container final : public MyException
+{
+    
+private:
+    int info;                                                                                    
+public:
+    Exc_container(int code, const char* message, int info) : MyException(code, message), info(info)
+    {}
+
+    int get_info() const
+    {
+        return info;
+    }
+
+    void print(std::ostream& stream) const override
+    {
+        MyException::print(stream);
+        stream << " (value: " << this->info << ")";
+    }
+};
+==================== Exc_file.h ====================
+﻿#pragma once
+
+#include "MyException.h"
+#include <string>
+
+// Kursach. File operation exceptions (codes 101-105 from ErrorCode.h)
+// and the undo-stack exception (301).
+class Exc_file final : public MyException
+{
+private:
+    std::string filename;
+
+public:
+    Exc_file(int code, const char* message, std::string filename)
+        : MyException(code, message), filename(std::move(filename))
+    {}
+
+    std::string get_filename() const
+    {
+        return filename;
+    }
+
+    void print(std::ostream& stream) const override
+    {
+        MyException::print(stream);
+        stream << " (file: \"" << this->filename << "\")";
+    }
+};
+
+class Exc_undo final : public MyException
+{
+public:
+    Exc_undo(int code, const char* message) : MyException(code, message)
+    {}
+};
+
+==================== FileStore.cpp ====================
+﻿#include "FileStore.h"
+#include "Exc_file.h"
+#include "Exc_Input.h"
+#include "ErrorCode.h"
+
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <vector>
+
+using namespace std;
+
+namespace
+{
+    const char* const DATA_MAGIC = "TAXIPARK";
+    const char* const INDEX_MAGIC = "TAXIIDX1";
+    const int32_t FILE_VERSION = 2;      // 2 = records with driver information
+
+    const char* const TRIPS_MAGIC = "TAXITRIP";
+    const int32_t TRIPS_VERSION = 1;
+
+    // table headers of the text files (the first line, for convenience)
+    const char* const TEXT_HEADER =
+        "typeCode|stateNumber|vin|brand|model|color|year|mileage|fuelType|fuelConsumption"
+        "|insuranceEnd|status|tariff|extra|driverName|driverLicense|driverExperience";
+    const char* const TRIPS_TEXT_HEADER = "date|stateNumber|driverName|distance";
+
+    bool magic_ok(const char* magic, const char* expected)
+    {
+        return memcmp(magic, expected, 8) == 0;
+    }
+
+    void write_header(fstream& dat, const FileHeader& header, const string& path)
+    {
+        dat.seekp(0, ios::beg);
+        dat.write(reinterpret_cast<const char*>(&header), sizeof(header));
+        if (!dat)
+            throw Exc_file(FileWrite, "Cannot write data file header.", path);
+    }
+
+    void write_record(fstream& dat, int64_t offset, const RawRecord& rec, const string& path)
+    {
+        dat.seekp(offset, ios::beg);
+        dat.write(reinterpret_cast<const char*>(&rec), sizeof(rec));
+        if (!dat)
+            throw Exc_file(FileWrite, "Cannot write data file record.", path);
+    }
+}
+
+bool FileStore::data_file_exists(const string& dataPath)
+{
+    ifstream test(dataPath, ios::binary);
+    return test.good();
+}
+
+void FileStore::save_binary(const TaxiPark& park, const string& dataPath, const string& indexPath)
+{
+    // records of the park in key order (via the own Iterator)
+    map<string, const CarItem*> items;
+    for (Iterator<CarItem> it = park.container().begin(); it != park.container().end(); ++it)
+        items[it->getKey()] = &(*it);
+
+    // ---------- open or create the data file ----------
+    fstream dat(dataPath, ios::in | ios::out | ios::binary);
+    if (!dat)
+    {
+        dat.open(dataPath, ios::out | ios::binary);
+        if (!dat)
+            throw Exc_file(FileOpen, "Cannot create data file.", dataPath);
+
+        FileHeader fresh;
+        memset(&fresh, 0, sizeof(fresh));
+        memcpy(fresh.magic, DATA_MAGIC, 8);
+        fresh.version = FILE_VERSION;
+        fresh.count = 0;
+        fresh.freeHead = -1;
+        dat.write(reinterpret_cast<const char*>(&fresh), sizeof(fresh));
+        dat.close();
+
+        dat.open(dataPath, ios::in | ios::out | ios::binary);
+        if (!dat)
+            throw Exc_file(FileOpen, "Cannot open data file.", dataPath);
+    }
+
+    FileHeader header;
+    dat.seekg(0, ios::beg);
+    if (!dat.read(reinterpret_cast<char*>(&header), sizeof(header)))
+        throw Exc_file(FileRead, "Cannot read data file header.", dataPath);
+    if (!magic_ok(header.magic, DATA_MAGIC))
+        throw Exc_file(FileFormat, "Data file has an unknown format.", dataPath);
+    if (header.version != FILE_VERSION)
+        throw Exc_file(FileFormat,
+            "Data file version is not supported - delete the old files or load the text file.",
+            dataPath);
+
+    // ---------- scan the slots ----------
+    dat.seekg(0, ios::end);
+    int64_t fileSize = static_cast<int64_t>(dat.tellg());
+    int64_t slotSize = static_cast<int64_t>(sizeof(RawRecord));
+    int64_t slotCount = (fileSize - static_cast<int64_t>(sizeof(FileHeader))) / slotSize;
+    if (slotCount < 0)
+        slotCount = 0;
+
+    map<string, int64_t> fileSlots;      // active: key -> offset
+    vector<int64_t> freeOffsets;         // free slots found in the file
+
+    for (int64_t i = 0; i < slotCount; ++i)
+    {
+        int64_t offset = static_cast<int64_t>(sizeof(FileHeader)) + i * slotSize;
+        RawRecord rec;
+        dat.seekg(offset, ios::beg);
+        if (!dat.read(reinterpret_cast<char*>(&rec), sizeof(rec)))
+            throw Exc_file(FileRead, "Cannot read data file record.", dataPath);
+
+        if (rec.inUse == 1)
+        {
+            string key(rec.stateNumber, strnlen(rec.stateNumber, sizeof(rec.stateNumber)));
+            fileSlots[key] = offset;
+        }
+        else
+        {
+            freeOffsets.push_back(offset);
+        }
+    }
+
+    // ---------- write / update the park records ----------
+    map<string, int64_t> newOffsets;     // active after save: key -> offset (for the index)
+    size_t nextFree = 0;                 // queue position inside freeOffsets
+
+    for (const auto& entry : items)
+    {
+        RawRecord rec;
+        entry.second->get()->to_record(rec);
+
+        auto known = fileSlots.find(entry.first);
+        if (known != fileSlots.end())
+        {
+            write_record(dat, known->second, rec, dataPath);
+            newOffsets[entry.first] = known->second;
+            fileSlots.erase(known);
+        }
+        else if (nextFree < freeOffsets.size())
+        {
+            // reuse a slot from the free list
+            int64_t offset = freeOffsets[nextFree++];
+            write_record(dat, offset, rec, dataPath);
+            newOffsets[entry.first] = offset;
+        }
+        else
+        {
+            // append at the end of the file
+            int64_t offset = static_cast<int64_t>(sizeof(FileHeader)) + slotCount * slotSize;
+            write_record(dat, offset, rec, dataPath);
+            newOffsets[entry.first] = offset;
+            ++slotCount;
+        }
+    }
+
+    // ---------- rebuild the free list ----------
+    // remaining fileSlots = deleted records; unused freeOffsets = old free slots
+    vector<int64_t> freeList;
+    for (size_t i = nextFree; i < freeOffsets.size(); ++i)
+        freeList.push_back(freeOffsets[i]);
+    for (const auto& gone : fileSlots)
+        freeList.push_back(gone.second);
+
+    for (size_t i = 0; i < freeList.size(); ++i)
+    {
+        RawRecord rec;
+        memset(&rec, 0, sizeof(rec));
+        rec.inUse = 0;
+        rec.nextFree = (i + 1 < freeList.size()) ? freeList[i + 1] : -1;
+        write_record(dat, freeList[i], rec, dataPath);
+    }
+
+    header.count = static_cast<int32_t>(newOffsets.size());
+    header.freeHead = freeList.empty() ? -1 : freeList.front();
+    write_header(dat, header, dataPath);
+    dat.close();
+
+    // ---------- write the index file ----------
+    ofstream idx(indexPath, ios::binary | ios::trunc);
+    if (!idx)
+        throw Exc_file(FileOpen, "Cannot create index file.", indexPath);
+
+    IndexHeader idxHeader;
+    memset(&idxHeader, 0, sizeof(idxHeader));
+    memcpy(idxHeader.magic, INDEX_MAGIC, 8);
+    idxHeader.count = static_cast<int32_t>(newOffsets.size());
+    idx.write(reinterpret_cast<const char*>(&idxHeader), sizeof(idxHeader));
+
+    for (const auto& entry : newOffsets)
+    {
+        IndexEntry item;
+        memset(&item, 0, sizeof(item));
+        memcpy(item.stateNumber, entry.first.data(),
+            min(sizeof(item.stateNumber) - 1, entry.first.size()));
+        item.offset = entry.second;
+        idx.write(reinterpret_cast<const char*>(&item), sizeof(item));
+    }
+
+    if (!idx)
+        throw Exc_file(FileWrite, "Cannot write index file.", indexPath);
+}
+
+void FileStore::load_binary(TaxiPark& park, const string& dataPath, const string& indexPath)
+{
+    ifstream dat(dataPath, ios::binary);
+    if (!dat)
+        throw Exc_file(FileOpen, "Cannot open data file.", dataPath);
+
+    FileHeader header;
+    if (!dat.read(reinterpret_cast<char*>(&header), sizeof(header)))
+        throw Exc_file(FileRead, "Cannot read data file header.", dataPath);
+    if (!magic_ok(header.magic, DATA_MAGIC))
+        throw Exc_file(FileFormat, "Data file has an unknown format.", dataPath);
+    if (header.version != FILE_VERSION)
+        throw Exc_file(FileFormat,
+            "Data file version is not supported - delete the old files or load the text file.",
+            dataPath);
+
+    // ---------- read the index file (the defined link between the files) ----------
+    vector<shared_ptr<TaxiCar>> cars;
+    ifstream idx(indexPath, ios::binary);
+    if (idx)
+    {
+        IndexHeader idxHeader;
+        if (!idx.read(reinterpret_cast<char*>(&idxHeader), sizeof(idxHeader)))
+            throw Exc_file(FileRead, "Cannot read index file header.", indexPath);
+        if (!magic_ok(idxHeader.magic, INDEX_MAGIC) || idxHeader.count < 0)
+            throw Exc_file(FileFormat, "Index file has an unknown format.", indexPath);
+
+        for (int32_t i = 0; i < idxHeader.count; ++i)
+        {
+            IndexEntry entry;
+            if (!idx.read(reinterpret_cast<char*>(&entry), sizeof(entry)))
+                throw Exc_file(FileRead, "Cannot read index file entry.", indexPath);
+
+            string key(entry.stateNumber, strnlen(entry.stateNumber, sizeof(entry.stateNumber)));
+
+            RawRecord rec;
+            dat.seekg(entry.offset, ios::beg);
+            if (!dat.read(reinterpret_cast<char*>(&rec), sizeof(rec)))
+                throw Exc_file(FileRead, "Cannot read record pointed to by the index.", dataPath);
+            if (rec.inUse != 1)
+                throw Exc_file(FileFormat, "Index points to a free record slot.", dataPath);
+
+            shared_ptr<TaxiCar> car = TaxiCar::from_record(rec);
+            if (car->getStateNumber() != key)
+                throw Exc_file(FileFormat, "Index key does not match the record key.", dataPath);
+            cars.push_back(car);
+        }
+    }
+    else
+    {
+        // ---------- fallback: scan the data file without the index ----------
+        dat.seekg(0, ios::end);
+        int64_t fileSize = static_cast<int64_t>(dat.tellg());
+        int64_t slotSize = static_cast<int64_t>(sizeof(RawRecord));
+        int64_t slotCount = (fileSize - static_cast<int64_t>(sizeof(FileHeader))) / slotSize;
+
+        for (int64_t i = 0; i < slotCount; ++i)
+        {
+            RawRecord rec;
+            dat.seekg(static_cast<int64_t>(sizeof(FileHeader)) + i * slotSize, ios::beg);
+            if (!dat.read(reinterpret_cast<char*>(&rec), sizeof(rec)))
+                throw Exc_file(FileRead, "Cannot read data file record.", dataPath);
+
+            if (rec.inUse != 1)
+                continue;
+
+            cars.push_back(TaxiCar::from_record(rec));
+        }
+    }
+
+    // ---------- all records parsed: replace the park content ----------
+    park.clear();
+    for (shared_ptr<TaxiCar>& car : cars)
+    {
+        string key = car->getStateNumber();
+        if (!park.add(CarItem(key, car)))
+            throw Exc_file(FileFormat, "Duplicate key in the data file.", dataPath);
+    }
+}
+
+void FileStore::save_text(const TaxiPark& park, const string& path)
+{
+    ofstream out(path, ios::trunc);
+    if (!out)
+        throw Exc_file(FileOpen, "Cannot create text file.", path);
+
+    // the first line is the table header with the field names
+    out << TEXT_HEADER << '\n';
+
+    for (Iterator<CarItem> it = park.container().begin(); it != park.container().end(); ++it)
+    {
+        if (it->get())
+            it->get()->to_text(out);
+        out << '\n';
+    }
+
+    if (!out)
+        throw Exc_file(FileWrite, "Cannot write text file.", path);
+}
+
+void FileStore::load_text(TaxiPark& park, const string& path)
+{
+    ifstream in(path);
+    if (!in)
+        throw Exc_file(FileOpen, "Cannot open text file.", path);
+
+    // ---------- parse all records first: on error the park stays unchanged ----------
+    vector<shared_ptr<TaxiCar>> cars;
+    string line;
+    int lineNo = 0;
+    while (getline(in, line))
+    {
+        ++lineNo;
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        // the table header / comment lines: a data line starts with the
+        // type code (a digit)
+        if (line.empty() || line[0] < '0' || line[0] > '9')
+            continue;
+        cars.push_back(TaxiCar::from_text(line, lineNo));
+    }
+
+    park.clear();
+
+    int loaded = 0;
+    for (shared_ptr<TaxiCar>& car : cars)
+    {
+        string key = car->getStateNumber();
+        if (!park.add(CarItem(key, car)))
+            cout << "warning: duplicate key '" << key << "' skipped\n";
+        else
+            ++loaded;
+    }
+
+    cout << "Loaded " << loaded << " record(s) from " << path << "\n";
+}
+
+// ---------- trips ----------
+
+void FileStore::save_trips_binary(const TaxiPark& park, const string& path)
+{
+    ofstream out(path, ios::binary | ios::trunc);
+    if (!out)
+        throw Exc_file(FileOpen, "Cannot create trips file.", path);
+
+    const vector<Trip>& trips = park.trip_list();
+
+    TripHeader header;
+    memset(&header, 0, sizeof(header));
+    memcpy(header.magic, TRIPS_MAGIC, 8);
+    header.version = TRIPS_VERSION;
+    header.count = static_cast<int32_t>(trips.size());
+    out.write(reinterpret_cast<const char*>(&header), sizeof(header));
+
+    for (const Trip& trip : trips)
+    {
+        RawTrip rec;
+        memset(&rec, 0, sizeof(rec));
+        rec.day = trip.date.day;
+        rec.month = trip.date.month;
+        rec.year = trip.date.year;
+        memcpy(rec.stateNumber, trip.stateNumber.data(),
+            min(sizeof(rec.stateNumber) - 1, trip.stateNumber.size()));
+        memcpy(rec.driverName, trip.driverName.data(),
+            min(sizeof(rec.driverName) - 1, trip.driverName.size()));
+        rec.distance = trip.distance;
+        out.write(reinterpret_cast<const char*>(&rec), sizeof(rec));
+    }
+
+    if (!out)
+        throw Exc_file(FileWrite, "Cannot write trips file.", path);
+}
+
+void FileStore::load_trips_binary(TaxiPark& park, const string& path)
+{
+    ifstream in(path, ios::binary);
+    if (!in)
+        throw Exc_file(FileOpen, "Cannot open trips file.", path);
+
+    TripHeader header;
+    if (!in.read(reinterpret_cast<char*>(&header), sizeof(header)))
+        throw Exc_file(FileRead, "Cannot read trips file header.", path);
+    if (!magic_ok(header.magic, TRIPS_MAGIC) || header.version != TRIPS_VERSION || header.count < 0)
+        throw Exc_file(FileFormat, "Trips file has an unknown format.", path);
+
+    // ---------- parse all records first: on error the trips stay unchanged ----------
+    vector<Trip> trips;
+    for (int32_t i = 0; i < header.count; ++i)
+    {
+        RawTrip rec;
+        if (!in.read(reinterpret_cast<char*>(&rec), sizeof(rec)))
+            throw Exc_file(FileRead, "Cannot read trips file record.", path);
+
+        Trip trip;
+        trip.date.day = rec.day;
+        trip.date.month = rec.month;
+        trip.date.year = rec.year;
+        trip.stateNumber.assign(rec.stateNumber, strnlen(rec.stateNumber, sizeof(rec.stateNumber)));
+        trip.driverName.assign(rec.driverName, strnlen(rec.driverName, sizeof(rec.driverName)));
+        trip.distance = rec.distance;
+        trips.push_back(trip);
+    }
+
+    park.clear_trips();
+    for (const Trip& trip : trips)
+        park.add_trip(trip);
+}
+
+void FileStore::save_trips_text(const TaxiPark& park, const string& path)
+{
+    ofstream out(path, ios::trunc);
+    if (!out)
+        throw Exc_file(FileOpen, "Cannot create trips text file.", path);
+
+    // the first line is the table header with the field names
+    out << TRIPS_TEXT_HEADER << '\n';
+
+    for (const Trip& trip : park.trip_list())
+        out << trip.date << '|' << trip.stateNumber << '|' << trip.driverName
+            << '|' << trip.distance << '\n';
+
+    if (!out)
+        throw Exc_file(FileWrite, "Cannot write trips text file.", path);
+}
+
+void FileStore::load_trips_text(TaxiPark& park, const string& path)
+{
+    ifstream in(path);
+    if (!in)
+        throw Exc_file(FileOpen, "Cannot open trips text file.", path);
+
+    // ---------- parse all records first: on error the trips stay unchanged ----------
+    vector<Trip> trips;
+    string line;
+    int lineNo = 0;
+    while (getline(in, line))
+    {
+        ++lineNo;
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        // the table header / comment lines: a trip line starts with the date
+        if (line.empty() || line[0] < '0' || line[0] > '9')
+            continue;
+
+        vector<string> parts;
+        stringstream stream(line);
+        string part;
+        while (getline(stream, part, '|'))
+            parts.push_back(part);
+
+        if (parts.size() != 4)
+            throw Exc_file(FileFormat,
+                "Trip record must contain 4 fields separated by '|'.",
+                "line " + to_string(lineNo));
+
+        try
+        {
+            Trip trip;
+            trip.date = SafeInput::parse_date(parts[0]);
+            trip.stateNumber = parts[1];
+            trip.driverName = parts[2];
+            trip.distance = SafeInput::parse_double(parts[3]);
+            trips.push_back(trip);
+        }
+        catch (const Exc_input& error)
+        {
+            throw Exc_file(FileFormat,
+                ("Bad field in trip record: " + error.getMsg()).c_str(),
+                "line " + to_string(lineNo));
+        }
+    }
+
+    park.clear_trips();
+    for (const Trip& trip : trips)
+        park.add_trip(trip);
+
+    cout << "Loaded " << trips.size() << " trip(s) from " << path << "\n";
+}
+
+bool FileStore::trips_file_exists(const string& dataPath)
+{
+    ifstream test(dataPath, ios::binary);
+    return test.good();
+}
+
+==================== FileStore.h ====================
+﻿#pragma once
+
+#include "TaxiPark.h"
+#include <string>
+
+// Kursach. File storage of the taxi park. The information is kept in two
+// binary files linked in a defined way:
+//
+//   taxi.dat - FileHeader + fixed-size RawRecord slots. Deleted slots are
+//              chained into a free list (header.freeHead -> slot.nextFree),
+//              so new records can reuse the freed space.
+//   taxi.idx - IndexHeader + sorted IndexEntry array. Each entry links a
+//              key (state number) to the byte offset of its record inside
+//              taxi.dat - this is the index used for the direct search.
+//
+// A plain text file "taxi.txt" (one record per line, '|' separated, the
+// first line is the table header with the field names) is also supported
+// for loading and saving data.
+//
+// The minimal information about the trips is stored the same way in two
+// linked formats: the binary "trips.dat" (TripHeader + fixed RawTrip
+// records) and the text "trips.txt" (the table header + '|' separated
+// lines).
+class FileStore
+{
+public:
+    static void save_binary(const TaxiPark& park,
+        const std::string& dataPath = "taxi.dat",
+        const std::string& indexPath = "taxi.idx");
+    static void load_binary(TaxiPark& park,
+        const std::string& dataPath = "taxi.dat",
+        const std::string& indexPath = "taxi.idx");
+
+    static void save_text(const TaxiPark& park, const std::string& path = "taxi.txt");
+    static void load_text(TaxiPark& park, const std::string& path = "taxi.txt");
+
+    static void save_trips_binary(const TaxiPark& park, const std::string& path = "trips.dat");
+    static void load_trips_binary(TaxiPark& park, const std::string& path = "trips.dat");
+    static void save_trips_text(const TaxiPark& park, const std::string& path = "trips.txt");
+    static void load_trips_text(TaxiPark& park, const std::string& path = "trips.txt");
+
+    static bool data_file_exists(const std::string& dataPath = "taxi.dat");
+    static bool trips_file_exists(const std::string& dataPath = "trips.dat");
+};
+
+==================== Iterator.h ====================
+﻿#pragma once
+
+#include "Container.h"
+#include <cstddef>
+#include <iterator>
+
+// Lab 7. Class "Iterator" - a bidirectional iterator over the Container
+// (binary search tree). Iterating with ++ gives the elements in ascending
+// key order (in-order traversal). The class provides standard traits, so
+// generic algorithms work with it as with any STL iterator.
+template <typename T>
+class Iterator
+{
+    friend class Container<T>;
+
+public:
+    using iterator_category = std::bidirectional_iterator_tag;
+    using value_type = T;
+    using difference_type = std::ptrdiff_t;
+    using pointer = T*;
+    using reference = T&;
+    using Node = typename Container<T>::Node;
+
+private:
+    Node* current;   // current node, nullptr == end()
+    Node* root;      // tree root (needed for -- from end())
+
+    Iterator(Node* current, Node* root) : current(current), root(root)
+    {
+    }
+
+public:
+    Iterator() : current(nullptr), root(nullptr)
+    {
+    }
+
+    reference operator*() const
+    {
+        return current->data;
+    }
+
+    pointer operator->() const
+    {
+        return &current->data;
+    }
+
+    // in-order successor
+    Iterator& operator++()
+    {
+        if (!current)
+            return *this;
+
+        if (current->right)
+        {
+            current = current->right;
+            while (current->left)
+                current = current->left;
+        }
+        else
+        {
+            Node* parent = current->parent;
+            while (parent && current == parent->right)
+            {
+                current = parent;
+                parent = parent->parent;
+            }
+            current = parent;
+        }
+        return *this;
+    }
+
+    Iterator operator++(int)
+    {
+        Iterator tmp(*this);
+        ++(*this);
+        return tmp;
+    }
+
+    // in-order predecessor
+    Iterator& operator--()
+    {
+        if (!current)
+        {
+            // predecessor of end() is the rightmost node
+            current = root;
+            if (current)
+                while (current->right)
+                    current = current->right;
+            return *this;
+        }
+
+        if (current->left)
+        {
+            current = current->left;
+            while (current->right)
+                current = current->right;
+        }
+        else
+        {
+            Node* parent = current->parent;
+            while (parent && current == parent->left)
+            {
+                current = parent;
+                parent = parent->parent;
+            }
+            current = parent;
+        }
+        return *this;
+    }
+
+    Iterator operator--(int)
+    {
+        Iterator tmp(*this);
+        --(*this);
+        return tmp;
+    }
+
+    bool operator==(const Iterator& other) const
+    {
+        return current == other.current;
+    }
+
+    bool operator!=(const Iterator& other) const
+    {
+        return current != other.current;
+    }
+};
+
+==================== MinivanTaxi.cpp ====================
+﻿#include "MinivanTaxi.h"
+
+using namespace std;
+
+MinivanTaxi::MinivanTaxi() : seats(7)
+{
+    cout << "constructor MinivanTaxi" << endl;
+}
+
+MinivanTaxi::MinivanTaxi(const string& brand, const string& color, int year, double mileage,
+    const string& model, int fuelType, double fuelConsumption,
+    const string& stateNumber, const string& vin, const Date& insuranceEnd,
+    int status, double tariff, int seats)
+    : TaxiCar(brand, color, year, mileage, model, fuelType, fuelConsumption,
+        stateNumber, vin, insuranceEnd, status, tariff),
+    seats(seats)
+{
+    cout << "constructor MinivanTaxi (Custom)" << endl;
+}
+
+MinivanTaxi::~MinivanTaxi()
+{
+    cout << "destructor MinivanTaxi" << endl;
+}
+
+double MinivanTaxi::getExtra() const
+{
+    return static_cast<double>(seats);
+}
+
+void MinivanTaxi::setExtra(double value)
+{
+    seats = static_cast<int>(value);
+}
+
+const char* MinivanTaxi::extra_name() const
+{
+    return "seats";
+}
+
+const char* MinivanTaxi::type_name() const
+{
+    return "Minivan";
+}
+
+int32_t MinivanTaxi::type_code() const
+{
+    return TYPE_MINIVAN;
+}
+
+TaxiCar* MinivanTaxi::clone() const
+{
+    return new MinivanTaxi(*this);
+}
+
+void MinivanTaxi::input(istream& is)
+{
+    TaxiCar::input(is);
+    seats = static_cast<int>(SafeInput::read_int(is, "input seats (2..9): ", 2, 9));
+}
+
+void MinivanTaxi::print_full(ostream& os) const
+{
+    TaxiCar::print_full(os);
+    os << "seats:      " << seats << "\n";
+}
+
+==================== MinivanTaxi.h ====================
+﻿#pragma once
+
+#include "TaxiCar.h"
+
+// Kursach. Level 4 of the hierarchy: minivan taxi (extra field - seats).
+class MinivanTaxi : public TaxiCar
+{
+private:
+    int seats;
+
+public:
+    MinivanTaxi();
+    MinivanTaxi(const std::string& brand, const std::string& color, int year, double mileage,
+        const std::string& model, int fuelType, double fuelConsumption,
+        const std::string& stateNumber, const std::string& vin, const Date& insuranceEnd,
+        int status, double tariff, int seats);
+    ~MinivanTaxi() override;
+
+    double getExtra() const override;
+    void setExtra(double value) override;
+    const char* extra_name() const override;
+
+    const char* type_name() const override;
+    int32_t type_code() const override;
+    TaxiCar* clone() const override;
+
+    void input(std::istream& is) override;
+    void print_full(std::ostream& os) const override;
+};
+
+==================== MyException.h ====================
+﻿#pragma once
+
+#include "ErrorCode.h"
+#include <algorithm>
+#include <ostream>
+#include <stdexcept>
+#include <string>
+
+class MyException
+{
+protected:
+    int code;
+    std::string msg;
+
+public:
+
+    MyException(int code, std::string err) : code(code), msg(err)
+    {}
+    virtual ~MyException() = default;
+
+    int getCode() const noexcept 
+    {
+        return code;
+    }
+    std::string getMsg() const noexcept 
+    {
+        return msg;
+    }
+
+    virtual void print(std::ostream& stream) const
+    {
+        stream << "[code " << this->code << "] " << this->msg;
+    }
+
+    friend std::ostream& operator<<(std::ostream& stream, const MyException& error)
+    {
+        error.print(stream);
+        return stream;
+    }
+
+};
+==================== Record.h ====================
+﻿#pragma once
+
+#include "SafeFunc.h"
+#include <cstdint>
+#include <string>
+
+// Kursach. Fixed-size on-disk records of the binary file organization.
+//
+// The data file "taxi.dat" is: FileHeader + a sequence of RawRecord slots.
+// Deleted slots are chained into a free list: header.freeHead -> slot.nextFree.
+// The index file "taxi.idx" links sorted keys to record offsets in taxi.dat
+// (IndexEntry.offset is the byte offset of the record inside taxi.dat).
+// Both files are therefore linked in a defined way: the index points into the
+// data file, and free slots inside the data file form a linked list.
+
+struct RawRecord
+{
+    int32_t inUse;          // 1 = active record, 0 = free slot
+    int64_t nextFree;       // offset of the next free slot, -1 = end of free list
+    int32_t typeCode;       // 1 = SedanTaxi, 2 = MinivanTaxi, 3 = ElectricTaxi
+    char stateNumber[16];   // key of the record
+    char vin[24];
+    char brand[32];
+    char model[32];
+    char color[24];
+    int32_t year;
+    double mileage;
+    int32_t fuelType;
+    double fuelConsumption;
+    int32_t insDay;
+    int32_t insMonth;
+    int32_t insYear;
+    int32_t status;
+    double tariff;
+    double extra1;          // trunk volume (l) | seats | battery capacity (kWh)
+    char driverName[40];    // full name of the assigned driver
+    char driverLicense[20]; // driver's license number
+    int32_t driverExperience;   // driving experience, years
+};
+
+struct FileHeader
+{
+    char magic[8];          // "TAXIPARK"
+    int32_t version;        // 2
+    int32_t count;          // number of active records
+    int64_t freeHead;       // offset of the first free slot, -1 = none
+};
+
+struct IndexHeader
+{
+    char magic[8];          // "TAXIIDX1"
+    int32_t count;          // number of entries
+};
+
+struct IndexEntry
+{
+    char stateNumber[16];   // key
+    int64_t offset;         // byte offset of the record in taxi.dat
+};
+
+// ---------- trip log ("trips.dat" + "trips.txt") ----------
+
+// Minimal information about the trips: date, car (state number), the
+// driver who performed it and the distance of the trip.
+struct Trip
+{
+    Date date;
+    std::string stateNumber;
+    std::string driverName;
+    double distance = 0.0;  // km
+};
+
+struct TripHeader
+{
+    char magic[8];          // "TAXITRIP"
+    int32_t version;        // 1
+    int32_t count;          // number of trip records
+};
+
+struct RawTrip
+{
+    int32_t day;
+    int32_t month;
+    int32_t year;
+    char stateNumber[16];
+    char driverName[40];
+    double distance;        // km
+};
+
+==================== SafeFunc.cpp ====================
+﻿#include "SafeFunc.h"
+#include "Exc_Input.h"
+#include "ErrorCode.h"
+#include <charconv>
+#include <cctype>
+#include <format>
+#include <limits>
+#include <vector>
+
+
+bool Date::operator==(const Date& other) const
+{
+    return this->day == other.day && this->month == other.month && this->year == other.year;
+}
+
+
+bool Date::operator!=(const Date& other) const
+{
+    return !(*this == other);
+}
+
+
+std::ostream& operator<<(std::ostream& stream, const Date& date)
+{
+    stream << std::format("{:02}.{:02}.{:04}", date.day, date.month, date.year);
+    return stream;
+}
+
+namespace
+{
+
+    enum class Alphabet
+    {
+        None,                                                                                       
+        Latin,                                                                                     
+        Cyrillic                                                                                    
+    };
+
+  
+    char32_t decode_utf8(const std::string& text, std::size_t& pos)
+    {
+        unsigned char lead = static_cast<unsigned char>(text[pos]);
+
+        if (lead < 0x80)
+        {
+            pos += 1;
+            return lead;
+        }
+
+        if ((lead & 0xE0) == 0xC0 && pos + 1 < text.size())
+        {
+            unsigned char next = static_cast<unsigned char>(text[pos + 1]);
+            char32_t code = static_cast<char32_t>((lead & 0x1F) << 6 | (next & 0x3F));
+            pos += 2;
+            return code;
+        }
+
+        pos += 1;
+        return lead;
+    }
+
+  
+    Alphabet classify_codepoint(char32_t code)
+    {
+        if ((code >= U'a' && code <= U'z') || (code >= U'A' && code <= U'Z'))
+            return Alphabet::Latin;
+
+        // Cyrillic (Russian/Belarusian/Ukrainian) letters as universal character names, encoding-independent
+        if ((code >= U'\u0430' && code <= U'\u044F') || (code >= U'\u0410' && code <= U'\u042F') ||
+            code == U'\u0451' || code == U'\u0401' || code == U'\u045E' || code == U'\u040E' ||
+            code == U'\u0456' || code == U'\u0406')
+            return Alphabet::Cyrillic;
+
+        return Alphabet::None;
+    }
+}
+
+namespace SafeInput
+{
+  
+    long parse_long(const std::string& text)
+    {
+        if (text.empty())
+            throw Exc_input(INPUT_ERR_EMPTY, "Empty input instead of integer.", text.c_str());
+
+        long value = 0;
+        auto [ptr, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+
+        if (error != std::errc{} || ptr != text.data() + text.size())
+            throw Exc_input(INPUT_ERR_NOT_INTEGER, "Input is not an integer.", text.c_str());
+
+        return value;
+    }
+
+
+    double parse_double(const std::string& text)
+    {
+        if (text.empty())
+            throw Exc_input(INPUT_ERR_EMPTY, "Empty input instead of number.", text.c_str());
+
+        double value = 0;
+        auto [ptr, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+
+        if (error != std::errc{} || ptr != text.data() + text.size())
+            throw Exc_input(INPUT_ERR_NOT_REAL, "Input is not a valid real number.", text.c_str());
+
+        return value;
+    }
+
+
+    void validate_range(long value, long min, long max, const std::string& raw_text)
+    {
+        if (value < min || value > max)
+        {
+            std::string message = std::format("Number is out of range [{}; {}].", min, max);
+            throw Exc_input(INPUT_ERR_OUT_OF_RANGE, message.c_str(), raw_text.c_str());
+        }
+    }
+
+
+    void validate_range(double value, double min, double max, const std::string& raw_text)
+    {
+        if (value < min || value > max)
+        {
+            std::string message = std::format("Number is out of range [{}; {}].", min, max);
+            throw Exc_input(INPUT_ERR_OUT_OF_RANGE, message.c_str(), raw_text.c_str());
+        }
+    }
+
+    void validate_letters(const std::string& text)
+    {
+        if (text.empty())
+            throw Exc_input(INPUT_ERR_EMPTY, "Empty input instead of letters.", text.c_str());
+
+        Alphabet expected = Alphabet::None;
+        std::size_t pos = 0;
+        while (pos < text.size())
+        {
+            char32_t code = decode_utf8(text, pos);
+            Alphabet current = classify_codepoint(code);
+
+            if (current == Alphabet::None)
+                throw Exc_input(INPUT_ERR_INVALID_LETTERS,
+                    "Only letters of a single alphabet are allowed.", text.c_str());
+
+            if (expected == Alphabet::None)
+                expected = current;
+            else if (current != expected)
+                throw Exc_input(INPUT_ERR_INVALID_LETTERS,
+                    "Cannot mix Latin and Cyrillic letters.", text.c_str());
+        }
+    }
+
+
+    Date parse_date(const std::string& text)
+    {
+        std::vector<std::string> parts;
+        std::string current;
+        for (char symbol : text)
+        {
+            if (symbol == '.')
+            {
+                parts.push_back(current);
+                current.clear();
+            }
+            else
+            {
+                current += symbol;
+            }
+        }
+        parts.push_back(current);
+
+        if (parts.size() != 3 || parts[0].empty() || parts[1].empty() || parts[2].empty())
+            throw Exc_input(INPUT_ERR_DATE_FORMAT,
+                "Expected date format: dd.mm.yyyy (e.g., 20.10.2024).", text.c_str());
+
+        Date date;
+        try
+        {
+            date.day = static_cast<int>(parse_long(parts[0]));
+            date.month = static_cast<int>(parse_long(parts[1]));
+            date.year = static_cast<int>(parse_long(parts[2]));
+        }
+        catch (const Exc_input&)
+        {
+            throw Exc_input(INPUT_ERR_DATE_FORMAT,
+                "Date parts must be valid integers (dd.mm.yyyy).", text.c_str());
+        }
+
+        if (date.day < 1 || date.day > 31 || date.month < 1 || date.month > 12 ||
+            date.year < SAFEINPUT_DATE_MIN_YEAR || date.year > SAFEINPUT_DATE_MAX_YEAR)
+            throw Exc_input(INPUT_ERR_DATE_VALUE,
+                "Date day/month/year is out of allowed range.", text.c_str());
+
+        return date;
+    }
+
+
+    long read_int(std::istream& stream, const std::string& prompt, long min, long max)
+    {
+        while (true)
+        {
+            std::cout << prompt;
+            std::string token;
+            if (!(stream >> token))
+                throw Exc_input(INPUT_ERR_EOF, "Unexpected end of input.", "");
+
+            try
+            {
+                long value = parse_long(token);
+                validate_range(value, min, max, token);
+                return value;
+            }
+            catch (const Exc_input& error)
+            {
+                std::cout << error << '\n';
+            }
+        }
+    }
+
+
+    double read_real(std::istream& stream, const std::string& prompt, double min, double max)
+    {
+        while (true)
+        {
+            std::cout << prompt;
+            std::string token;
+            if (!(stream >> token))
+                throw Exc_input(INPUT_ERR_EOF, "Unexpected end of input.", "");
+
+            try
+            {
+                double value = parse_double(token);
+                validate_range(value, min, max, token);
+                return value;
+            }
+            catch (const Exc_input& error)
+            {
+                std::cout << error << '\n';
+            }
+        }
+    }
+
+    std::string read_letters(std::istream& stream, const std::string& prompt)
+    {
+        while (true)
+        {
+            std::cout << prompt;
+            std::string token;
+            if (!(stream >> token))
+                throw Exc_input(INPUT_ERR_EOF, "Unexpected end of input.", "");
+
+            try
+            {
+                validate_letters(token);
+                return token;
+            }
+            catch (const Exc_input& error)
+            {
+                std::cout << error << '\n';
+            }
+        }
+    }
+
+
+    Date read_date(std::istream& stream, const std::string& prompt)
+    {
+        while (true)
+        {
+            std::cout << prompt;
+            std::string token;
+            if (!(stream >> token))
+                throw Exc_input(INPUT_ERR_EOF, "Unexpected end of input.", "");
+
+            try
+            {
+                return parse_date(token);
+            }
+            catch (const Exc_input& error)
+            {
+                std::cout << error << '\n';
+            }
+        }
+    }
+}
+
+int input_int(std::istream& stream)
+{
+    return static_cast<int>(SafeInput::read_int(stream, "",
+        static_cast<long>(std::numeric_limits<int>::min()),
+        static_cast<long>(std::numeric_limits<int>::max())));
+}
+
+
+double input_double(std::istream& stream)
+{
+    return SafeInput::read_real(stream, "",
+        std::numeric_limits<double>::lowest(),
+        std::numeric_limits<double>::max());
+}
+
+
+std::string input_string(std::istream& stream)
+{
+    return SafeInput::read_letters(stream, "");
+}
+
+
+bool input_bool(std::istream& stream)
+{
+    while (true)
+    {
+        std::string token;
+        if (!(stream >> token))
+            throw Exc_input(INPUT_ERR_EOF, "Unexpected end of input.", "");
+
+        std::string lower;
+        lower.reserve(token.size());
+        for (unsigned char symbol : token)
+            lower.push_back(static_cast<char>(std::tolower(symbol)));
+
+        if (lower == "yes" || lower == "y" || lower == "true" || lower == "1")
+            return true;
+
+        if (lower == "no" || lower == "n" || lower == "false" || lower == "0")
+            return false;
+
+        std::cout << Exc_input(INPUT_ERR_NOT_BOOL, "Expected yes or no.", token.c_str()) << '\n';
+    }
+}
+
+==================== SafeFunc.h ====================
+﻿#pragma once
+
+#include "MyException.h"
+#include <iostream>
+#include <string>
+#include <format>
+
+struct Date
+{
+    int day = 1;                                                                                     
+    int month = 1;                                                                                    
+    int year = 2000;                                                                                  
+
+    bool operator==(const Date& other) const;                                                        
+    bool operator!=(const Date& other) const;                                                         
+};
+
+std::ostream& operator<<(std::ostream& stream, const Date& date);                                     
+
+template<>
+struct std::formatter<Date> : std::formatter<std::string>
+{
+    std::format_context::iterator format(const Date& date, std::format_context& ctx) const             
+    {
+        return std::formatter<std::string>::format(std::format("{:02}.{:02}.{:04}", date.day, date.month, date.year), ctx);
+    }
+};
+
+#define SAFEINPUT_DATE_MIN_YEAR 1900                                                                  
+#define SAFEINPUT_DATE_MAX_YEAR 2100                                                                   
+
+namespace SafeInput
+{
+    long parse_long(const std::string& text);                                                          
+    double parse_double(const std::string& text);                                                      
+
+    void validate_range(long value, long min, long max, const std::string& raw_text);                  
+    void validate_range(double value, double min, double max, const std::string& raw_text);            
+
+    void validate_letters(const std::string& text);                                                     
+
+    Date parse_date(const std::string& text);                                                           
+
+    long read_int(std::istream& stream, const std::string& prompt, long min, long max);                
+    double read_real(std::istream& stream, const std::string& prompt, double min, double max);          
+    std::string read_letters(std::istream& stream, const std::string& prompt);                          
+    Date read_date(std::istream& stream, const std::string& prompt);                                    
+}
+
+int input_int(std::istream& stream);
+double input_double(std::istream& stream);
+std::string input_string(std::istream& stream);
+bool input_bool(std::istream& stream);
+
+==================== SedanTaxi.cpp ====================
+﻿#include "SedanTaxi.h"
+
+using namespace std;
+
+SedanTaxi::SedanTaxi() : trunkVolume(400.0)
+{
+    cout << "constructor SedanTaxi" << endl;
+}
+
+SedanTaxi::SedanTaxi(const string& brand, const string& color, int year, double mileage,
+    const string& model, int fuelType, double fuelConsumption,
+    const string& stateNumber, const string& vin, const Date& insuranceEnd,
+    int status, double tariff, double trunkVolume)
+    : TaxiCar(brand, color, year, mileage, model, fuelType, fuelConsumption,
+        stateNumber, vin, insuranceEnd, status, tariff),
+    trunkVolume(trunkVolume)
+{
+    cout << "constructor SedanTaxi (Custom)" << endl;
+}
+
+SedanTaxi::~SedanTaxi()
+{
+    cout << "destructor SedanTaxi" << endl;
+}
+
+double SedanTaxi::getExtra() const
+{
+    return trunkVolume;
+}
+
+void SedanTaxi::setExtra(double value)
+{
+    trunkVolume = value;
+}
+
+const char* SedanTaxi::extra_name() const
+{
+    return "trunk, l";
+}
+
+const char* SedanTaxi::type_name() const
+{
+    return "Sedan";
+}
+
+int32_t SedanTaxi::type_code() const
+{
+    return TYPE_SEDAN;
+}
+
+TaxiCar* SedanTaxi::clone() const
+{
+    return new SedanTaxi(*this);
+}
+
+void SedanTaxi::input(istream& is)
+{
+    TaxiCar::input(is);
+    trunkVolume = SafeInput::read_real(is, "input trunk volume (l): ", 10.0, 500.0);
+}
+
+void SedanTaxi::print_full(ostream& os) const
+{
+    TaxiCar::print_full(os);
+    os << "trunk:      " << trunkVolume << " l\n";
+}
+
+==================== SedanTaxi.h ====================
+﻿#pragma once
+
+#include "TaxiCar.h"
+
+// Kursach. Level 4 of the hierarchy: sedan taxi (extra field - trunk volume).
+class SedanTaxi : public TaxiCar
+{
+private:
+    double trunkVolume;   // litres
+
+public:
+    SedanTaxi();
+    SedanTaxi(const std::string& brand, const std::string& color, int year, double mileage,
+        const std::string& model, int fuelType, double fuelConsumption,
+        const std::string& stateNumber, const std::string& vin, const Date& insuranceEnd,
+        int status, double tariff, double trunkVolume);
+    ~SedanTaxi() override;
+
+    double getExtra() const override;
+    void setExtra(double value) override;
+    const char* extra_name() const override;
+
+    const char* type_name() const override;
+    int32_t type_code() const override;
+    TaxiCar* clone() const override;
+
+    void input(std::istream& is) override;
+    void print_full(std::ostream& os) const override;
+};
+
+==================== TaxiCar.cpp ====================
+﻿#include "TaxiCar.h"
+#include "SedanTaxi.h"
+#include "MinivanTaxi.h"
+#include "ElectricTaxi.h"
+#include "Exc_file.h"
+#include "Exc_Input.h"
+#include "ErrorCode.h"
+
+#include <cstring>
+#include <sstream>
+#include <vector>
+
+using namespace std;
+
+namespace
+{
+    void copy_cstr(char* dst, size_t size, const string& source)
+    {
+        memset(dst, 0, size);
+        size_t length = min(size - 1, source.size());
+        memcpy(dst, source.data(), length);
+    }
+
+    string from_cstr(const char* src, size_t size)
+    {
+        size_t length = 0;
+        while (length < size && src[length] != '\0')
+            ++length;
+        return string(src, length);
+    }
+}
+
+TaxiCar::TaxiCar()
+    : stateNumber("0000AA-0"), vin("UNKNOWN"), status(STATUS_PARKED), tariff(0.0),
+    driverName("Unknown"), driverLicense("0000000"), driverExperience(0)
+{
+    insuranceEnd.day = 1;
+    insuranceEnd.month = 1;
+    insuranceEnd.year = 2030;
+    cout << "constructor TaxiCar (Default)" << endl;
+}
+
+TaxiCar::TaxiCar(const string& brand, const string& color, int year, double mileage,
+    const string& model, int fuelType, double fuelConsumption,
+    const string& stateNumber, const string& vin, const Date& insuranceEnd,
+    int status, double tariff)
+    : Car(brand, color, year, mileage, model, fuelType, fuelConsumption),
+    stateNumber(stateNumber), vin(vin), insuranceEnd(insuranceEnd),
+    status(status), tariff(tariff), driverName("Unknown"), driverLicense("0000000"),
+    driverExperience(0)
+{
+    cout << "constructor TaxiCar (Custom)" << endl;
+}
+
+TaxiCar::~TaxiCar()
+{
+    cout << "destructor TaxiCar" << endl;
+}
+
+string TaxiCar::getStateNumber() const
+{
+    return stateNumber;
+}
+
+void TaxiCar::setStateNumber(const string& value)
+{
+    stateNumber = value;
+}
+
+string TaxiCar::getVin() const
+{
+    return vin;
+}
+
+void TaxiCar::setVin(const string& value)
+{
+    vin = value;
+}
+
+Date TaxiCar::getInsuranceEnd() const
+{
+    return insuranceEnd;
+}
+
+void TaxiCar::setInsuranceEnd(const Date& value)
+{
+    insuranceEnd = value;
+}
+
+int TaxiCar::getStatus() const
+{
+    return status;
+}
+
+void TaxiCar::setStatus(int value)
+{
+    status = value;
+}
+
+double TaxiCar::getTariff() const
+{
+    return tariff;
+}
+
+void TaxiCar::setTariff(double value)
+{
+    tariff = value;
+}
+
+string TaxiCar::getDriverName() const
+{
+    return driverName;
+}
+
+void TaxiCar::setDriverName(const string& value)
+{
+    driverName = value;
+}
+
+string TaxiCar::getDriverLicense() const
+{
+    return driverLicense;
+}
+
+void TaxiCar::setDriverLicense(const string& value)
+{
+    driverLicense = value;
+}
+
+int TaxiCar::getDriverExperience() const
+{
+    return driverExperience;
+}
+
+void TaxiCar::setDriverExperience(int value)
+{
+    driverExperience = value;
+}
+
+const char* TaxiCar::status_name(int status)
+{
+    static const char* names[] = { "Parked", "On trip", "In repair" };
+    if (status < 0 || status > 2)
+        return "Unknown";
+    return names[status];
+}
+
+double TaxiCar::getExtra() const
+{
+    return 0.0;
+}
+
+void TaxiCar::setExtra(double)
+{
+}
+
+const char* TaxiCar::extra_name() const
+{
+    return "none";
+}
+
+double TaxiCar::cost_per_km() const
+{
+    return tariff;
+}
+
+int32_t TaxiCar::type_code() const
+{
+    return 0;
+}
+
+void TaxiCar::input(istream& is)
+{
+    Car::input(is);
+    stateNumber = read_code(is, "input state number: ",
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-", 15);
+    vin = read_code(is, "input VIN: ",
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 23);
+    insuranceEnd = SafeInput::read_date(is, "input insurance end date (dd.mm.yyyy): ");
+    status = static_cast<int>(SafeInput::read_int(is,
+        "input status (0 parked, 1 on trip, 2 repair): ", 0, 2));
+    tariff = SafeInput::read_real(is, "input tariff (BYN per km): ", 0.01, 1000.0);
+    // the assigned driver (coursework: minimal information about drivers)
+    string surname = SafeInput::read_letters(is, "input driver surname: ");
+    string name = SafeInput::read_letters(is, "input driver first name: ");
+    driverName = surname + " " + name;
+    driverLicense = read_code(is, "input driver license number: ",
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 19);
+    driverExperience = static_cast<int>(SafeInput::read_int(is,
+        "input driver experience (years): ", 0, 80));
+}
+
+void TaxiCar::print_full(ostream& os) const
+{
+    os << "type:       " << type_name() << "\n";
+    Car::print_full(os);
+    os << "state num:  " << stateNumber << "\n";
+    os << "VIN:        " << vin << "\n";
+    os << "insurance:  " << insuranceEnd << "\n";
+    os << "status:     " << status_name(status) << "\n";
+    os << "tariff:     " << tariff << " BYN/km\n";
+    os << "driver:     " << driverName << "\n";
+    os << "license:    " << driverLicense << "\n";
+    os << "experience: " << driverExperience << " y\n";
+}
+
+void TaxiCar::print_row(ostream& os) const
+{
+    os << "|" << left << setw(10) << stateNumber
+        << "|" << setw(10) << type_name()
+        << "|" << setw(10) << brand
+        << "|" << setw(10) << model
+        << "|" << setw(5) << year
+        << "|" << setw(10) << mileage
+        << "|" << setw(10) << insuranceEnd
+        << "|" << setw(10) << status_name(status)
+        << "|" << setw(8) << tariff
+        << "|" << setw(12) << extra_name()
+        << "|" << setw(8) << getExtra()
+        << "|" << setw(14) << driverName;
+}
+
+void TaxiCar::print_row_header(ostream& os)
+{
+    os << "|" << left << setw(10) << "State num"
+        << "|" << setw(10) << "Type"
+        << "|" << setw(10) << "Brand"
+        << "|" << setw(10) << "Model"
+        << "|" << setw(5) << "Year"
+        << "|" << setw(10) << "Mileage"
+        << "|" << setw(10) << "Insurance"
+        << "|" << setw(10) << "Status"
+        << "|" << setw(8) << "Tariff"
+        << "|" << setw(12) << "Extra"
+        << "|" << setw(8) << "Value"
+        << "|" << setw(14) << "Driver";
+}
+
+void TaxiCar::to_record(RawRecord& rec) const
+{
+    memset(&rec, 0, sizeof(rec));
+    rec.inUse = 1;
+    rec.nextFree = -1;
+    rec.typeCode = type_code();
+    copy_cstr(rec.stateNumber, sizeof(rec.stateNumber), stateNumber);
+    copy_cstr(rec.vin, sizeof(rec.vin), vin);
+    copy_cstr(rec.brand, sizeof(rec.brand), brand);
+    copy_cstr(rec.model, sizeof(rec.model), model);
+    copy_cstr(rec.color, sizeof(rec.color), color);
+    rec.year = year;
+    rec.mileage = mileage;
+    rec.fuelType = fuelType;
+    rec.fuelConsumption = fuelConsumption;
+    rec.insDay = insuranceEnd.day;
+    rec.insMonth = insuranceEnd.month;
+    rec.insYear = insuranceEnd.year;
+    rec.status = status;
+    rec.tariff = tariff;
+    rec.extra1 = getExtra();
+    copy_cstr(rec.driverName, sizeof(rec.driverName), driverName);
+    copy_cstr(rec.driverLicense, sizeof(rec.driverLicense), driverLicense);
+    rec.driverExperience = driverExperience;
+}
+
+shared_ptr<TaxiCar> TaxiCar::from_record(const RawRecord& rec)
+{
+    shared_ptr<TaxiCar> object = create(rec.typeCode);
+    object->setStateNumber(from_cstr(rec.stateNumber, sizeof(rec.stateNumber)));
+    object->setVin(from_cstr(rec.vin, sizeof(rec.vin)));
+    object->setBrand(from_cstr(rec.brand, sizeof(rec.brand)));
+    object->setModel(from_cstr(rec.model, sizeof(rec.model)));
+    object->setColor(from_cstr(rec.color, sizeof(rec.color)));
+    object->setYear(rec.year);
+    object->setMileage(rec.mileage);
+    if (rec.typeCode == TYPE_ELECTRIC)
+        object->setFuelType(FUEL_ELECTRIC);   // always electric, no choice
+    else
+        object->setFuelType(rec.fuelType);
+    object->setFuelConsumption(rec.fuelConsumption);
+    Date date;
+    date.day = rec.insDay;
+    date.month = rec.insMonth;
+    date.year = rec.insYear;
+    object->setInsuranceEnd(date);
+    object->setStatus(rec.status);
+    object->setTariff(rec.tariff);
+    object->setExtra(rec.extra1);
+    object->setDriverName(from_cstr(rec.driverName, sizeof(rec.driverName)));
+    object->setDriverLicense(from_cstr(rec.driverLicense, sizeof(rec.driverLicense)));
+    object->setDriverExperience(rec.driverExperience);
+    return object;
+}
+
+void TaxiCar::to_text(ostream& os) const
+{
+    os << type_code() << '|' << stateNumber << '|' << vin << '|' << brand << '|'
+        << model << '|' << color << '|' << year << '|' << mileage << '|'
+        << fuelType << '|' << fuelConsumption << '|' << insuranceEnd << '|'
+        << status << '|' << tariff << '|' << getExtra() << '|'
+        << driverName << '|' << driverLicense << '|' << driverExperience;
+}
+
+shared_ptr<TaxiCar> TaxiCar::from_text(const string& line, int lineNo)
+{
+    vector<string> parts;
+    stringstream stream(line);
+    string part;
+    while (getline(stream, part, '|'))
+        parts.push_back(part);
+
+    // 17 fields - the current format, 14 fields - the old one without drivers
+    if (parts.size() != 17 && parts.size() != 14)
+        throw Exc_file(FileFormat,
+            "Text record must contain 17 fields separated by '|' (14 in old files).",
+            "line " + to_string(lineNo));
+
+    try
+    {
+        int32_t typeCode = static_cast<int32_t>(SafeInput::parse_long(parts[0]));
+        shared_ptr<TaxiCar> object = create(typeCode);
+
+        object->setStateNumber(parts[1]);
+        object->setVin(parts[2]);
+        object->setBrand(parts[3]);
+        object->setModel(parts[4]);
+        object->setColor(parts[5]);
+        object->setYear(static_cast<int>(SafeInput::parse_long(parts[6])));
+        object->setMileage(SafeInput::parse_double(parts[7]));
+        if (typeCode == TYPE_ELECTRIC)
+            object->setFuelType(FUEL_ELECTRIC);   // always electric, no choice
+        else
+            object->setFuelType(static_cast<int>(SafeInput::parse_long(parts[8])));
+        object->setFuelConsumption(SafeInput::parse_double(parts[9]));
+        object->setInsuranceEnd(SafeInput::parse_date(parts[10]));
+        object->setStatus(static_cast<int>(SafeInput::parse_long(parts[11])));
+        object->setTariff(SafeInput::parse_double(parts[12]));
+        object->setExtra(SafeInput::parse_double(parts[13]));
+        if (parts.size() == 17)
+        {
+            object->setDriverName(parts[14]);
+            object->setDriverLicense(parts[15]);
+            object->setDriverExperience(static_cast<int>(SafeInput::parse_long(parts[16])));
+        }
+        return object;
+    }
+    catch (const Exc_input& error)
+    {
+        throw Exc_file(FileFormat,
+            ("Bad field in text record: " + error.getMsg()).c_str(),
+            "line " + to_string(lineNo));
+    }
+}
+
+shared_ptr<TaxiCar> TaxiCar::create(int32_t typeCode)
+{
+    switch (typeCode)
+    {
+    case TYPE_SEDAN:
+        return shared_ptr<TaxiCar>(new SedanTaxi());
+    case TYPE_MINIVAN:
+        return shared_ptr<TaxiCar>(new MinivanTaxi());
+    case TYPE_ELECTRIC:
+        return shared_ptr<TaxiCar>(new ElectricTaxi());
+    default:
+        throw Exc_file(FileFormat, "Unknown car type code.", "type code " + to_string(typeCode));
+    }
+}
+
+==================== TaxiCar.h ====================
+﻿#pragma once
+
+#include "Car.h"
+#include "Record.h"
+#include <memory>
+
+// Kursach. Level 3 of the hierarchy: a taxi car. The class keeps the key
+// (state number) and the data common to every taxi; concrete level-4
+// classes (SedanTaxi / MinivanTaxi / ElectricTaxi) add one specific field
+// and override the type codes and the extra-field accessors.
+
+enum : int32_t
+{
+    TYPE_SEDAN = 1,
+    TYPE_MINIVAN = 2,
+    TYPE_ELECTRIC = 3
+};
+
+enum : int
+{
+    STATUS_PARKED = 0,
+    STATUS_ON_TRIP = 1,
+    STATUS_REPAIR = 2
+};
+
+class TaxiCar : public Car
+{
+protected:
+    std::string stateNumber;   // unique key of the record
+    std::string vin;
+    Date insuranceEnd;
+    int status;                // 0 parked, 1 on trip, 2 repair
+    double tariff;             // BYN per km
+    std::string driverName;    // full name of the assigned driver
+    std::string driverLicense; // driver's license number
+    int driverExperience;      // driving experience, years
+
+public:
+    TaxiCar();
+    TaxiCar(const std::string& brand, const std::string& color, int year, double mileage,
+        const std::string& model, int fuelType, double fuelConsumption,
+        const std::string& stateNumber, const std::string& vin, const Date& insuranceEnd,
+        int status, double tariff);
+    ~TaxiCar() override;
+
+    std::string getStateNumber() const;
+    void setStateNumber(const std::string& value);
+    std::string getVin() const;
+    void setVin(const std::string& value);
+    Date getInsuranceEnd() const;
+    void setInsuranceEnd(const Date& value);
+    int getStatus() const;
+    void setStatus(int value);
+    double getTariff() const;
+    void setTariff(double value);
+    std::string getDriverName() const;
+    void setDriverName(const std::string& value);
+    std::string getDriverLicense() const;
+    void setDriverLicense(const std::string& value);
+    int getDriverExperience() const;
+    void setDriverExperience(int value);
+
+    static const char* status_name(int status);
+
+    // extra field of the concrete class (trunk / seats / battery)
+    virtual double getExtra() const;
+    virtual void setExtra(double value);
+    virtual const char* extra_name() const;
+
+    double cost_per_km() const override;
+
+    // polymorphic interface for the containers, files and algorithms
+    virtual int32_t type_code() const;
+    virtual TaxiCar* clone() const = 0;
+
+    void input(std::istream& is) override;
+    void print_full(std::ostream& os) const override;
+
+    // table row output (coursework requirement: sorted table output)
+    virtual void print_row(std::ostream& os) const;
+    static void print_row_header(std::ostream& os);
+
+    // binary record serialization
+    virtual void to_record(RawRecord& rec) const;
+    static std::shared_ptr<TaxiCar> from_record(const RawRecord& rec);
+
+    // text line serialization: typeCode|stateNumber|vin|brand|model|color|
+    // year|mileage|fuelType|fuelConsumption|dd.mm.yyyy|status|tariff|extra|
+    // driverName|driverLicense|driverExperience (the first line of the file
+    // is the table header with the field names)
+    virtual void to_text(std::ostream& os) const;
+    static std::shared_ptr<TaxiCar> from_text(const std::string& line, int lineNo);
+
+    // factory: 1 - SedanTaxi, 2 - MinivanTaxi, 3 - ElectricTaxi
+    static std::shared_ptr<TaxiCar> create(int32_t typeCode);
+};
+
+==================== TaxiPark.cpp ====================
+﻿#include "TaxiPark.h"
+#include "Exc_container.h"
+#include "ErrorCode.h"
+
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <set>
+
+using namespace std;
+
+namespace
+{
+    const std::size_t UNDO_LIMIT = 32;
+
+    struct Accumulator
+    {
+        double sumMileage = 0.0;
+        double sumConsumption = 0.0;
+        double sumCost = 0.0;
+        double minMileage = 0.0;
+        double maxMileage = 0.0;
+        string minKey;
+        string maxKey;
+        bool first = true;
+    };
+}
+
+TaxiPark::TaxiPark()
+{
+}
+
+TaxiPark::~TaxiPark()
+{
+}
+
+// ---------- internal helpers ----------
+
+void TaxiPark::add_internal(const CarItem& item)
+{
+    tree.add(item);
+    if (item.get())
+        vinIndex[item.get()->getVin()] = item.getKey();
+}
+
+bool TaxiPark::remove_internal(const string& key)
+{
+    const CarItem* item = tree.find(CarItem(key));
+    if (!item)
+        return false;
+    if (item->get())
+        vinIndex.erase(item->get()->getVin());
+    return tree.remove(CarItem(key));
+}
+
+void TaxiPark::record_undo(const UndoAction& action)
+{
+    if (undoLog.size() >= UNDO_LIMIT)
+        undoLog.pop_front();
+    undoLog.push_back(action);
+}
+
+// ---------- basic operations ----------
+
+bool TaxiPark::add(const CarItem& item)
+{
+    if (tree.find(item))
+        return false;
+
+    add_internal(item);
+
+    UndoAction action;
+    action.kind = UndoAction::Kind::Add;
+    action.key = item.getKey();
+    action.saved = CarItem(item.getKey(), item.get() ? item.get()->clone() : nullptr);
+    record_undo(action);
+    return true;
+}
+
+bool TaxiPark::remove(const string& key)
+{
+    const CarItem* item = tree.find(CarItem(key));
+    if (!item)
+        return false;
+
+    UndoAction action;
+    action.kind = UndoAction::Kind::Remove;
+    action.key = key;
+    action.saved = CarItem(key, item->get() ? item->get()->clone() : nullptr);
+
+    remove_internal(key);
+    record_undo(action);
+    return true;
+}
+
+const char* TaxiPark::edit(const string& key, int field,
+    const string& strValue, double numValue, const Date& dateValue)
+{
+    const CarItem* item = tree.find(CarItem(key));
+    if (!item || !item->get())
+        return "Car with this state number was not found.";
+
+    TaxiCar* car = item->get();
+
+    if (field == 6 && car->type_code() == TYPE_ELECTRIC)
+        return "An electric taxi always runs on electricity - the fuel type cannot be changed.";
+
+    if (field == 8)
+    {
+        auto it = vinIndex.find(strValue);
+        if (it != vinIndex.end() && it->second != key)
+            return "Car with this VIN already exists.";
+    }
+
+    UndoAction action;
+    action.kind = UndoAction::Kind::Edit;
+    action.key = key;
+    action.saved = CarItem(key, car->clone());
+
+    switch (field)
+    {
+    case 1:  car->setBrand(strValue); break;
+    case 2:  car->setColor(strValue); break;
+    case 3:  car->setYear(static_cast<int>(numValue)); break;
+    case 4:  car->setMileage(numValue); break;
+    case 5:  car->setModel(strValue); break;
+    case 6:  car->setFuelType(static_cast<int>(numValue)); break;
+    case 7:  car->setFuelConsumption(numValue); break;
+    case 8:
+        vinIndex.erase(car->getVin());
+        car->setVin(strValue);
+        vinIndex[strValue] = key;
+        break;
+    case 9:  car->setInsuranceEnd(dateValue); break;
+    case 10: car->setStatus(static_cast<int>(numValue)); break;
+    case 11: car->setTariff(numValue); break;
+    case 12: car->setExtra(numValue); break;
+    case 13: car->setDriverName(strValue); break;
+    case 14: car->setDriverLicense(strValue); break;
+    case 15: car->setDriverExperience(static_cast<int>(numValue)); break;
+    default: return "Unknown field number.";
+    }
+
+    record_undo(action);
+    return nullptr;
+}
+
+bool TaxiPark::undo_last()
+{
+    if (undoLog.empty())
+        return false;
+
+    UndoAction action = undoLog.back();
+    undoLog.pop_back();
+
+    switch (action.kind)
+    {
+    case UndoAction::Kind::Add:
+        remove_internal(action.key);
+        break;
+    case UndoAction::Kind::Remove:
+        add_internal(action.saved);
+        break;
+    case UndoAction::Kind::Edit:
+        remove_internal(action.key);
+        add_internal(action.saved);
+        break;
+    }
+    return true;
+}
+
+int TaxiPark::undo_depth() const
+{
+    return static_cast<int>(undoLog.size());
+}
+
+// ---------- queries ----------
+
+const CarItem* TaxiPark::find(const string& key) const
+{
+    return tree.find(CarItem(key));
+}
+
+string TaxiPark::find_by_vin(const string& vin) const
+{
+    auto it = vinIndex.find(vin);
+    return it == vinIndex.end() ? string() : it->second;
+}
+
+vector<CarItem> TaxiPark::find_by_status(int status) const
+{
+    return filter([status](const CarItem& item)
+    {
+        return item.get() && item.get()->getStatus() == status;
+    });
+}
+
+vector<CarItem> TaxiPark::find_by_brand(const string& substring) const
+{
+    return filter([&substring](const CarItem& item)
+    {
+        return item.get() && item.get()->getBrand().find(substring) != string::npos;
+    });
+}
+
+vector<CarItem> TaxiPark::sorted(SortKey key) const
+{
+    vector<CarItem> result;
+    Algorithm::for_each(tree.begin(), tree.end(), [&result](const CarItem& item)
+    {
+        result.push_back(item);
+    });
+
+    std::sort(result.begin(), result.end(), [key](const CarItem& a, const CarItem& b)
+    {
+        const TaxiCar* left = a.get();
+        const TaxiCar* right = b.get();
+        if (!left || !right)
+            return a < b;
+
+        switch (key)
+        {
+        case SortKey::StateNumber: return a < b;
+        case SortKey::Brand:       return left->getBrand() < right->getBrand();
+        case SortKey::Model:       return left->getModel() < right->getModel();
+        case SortKey::Year:        return left->getYear() < right->getYear();
+        case SortKey::Mileage:     return left->getMileage() < right->getMileage();
+        case SortKey::Insurance:
+            return date_serial(left->getInsuranceEnd()) < date_serial(right->getInsuranceEnd());
+        }
+        return a < b;
+    });
+
+    return result;
+}
+
+// ---------- reports ----------
+
+TaxiPark::Stats TaxiPark::statistics() const
+{
+    if (is_empty())
+        throw Exc_container(ContainerEmpty, "Taxi park is empty.", size());
+
+    Accumulator acc;
+    Algorithm::for_each(tree.begin(), tree.end(), [&acc](const CarItem& item)
+    {
+        const TaxiCar* car = item.get();
+        if (!car)
+            return;
+
+        double mileage = car->getMileage();
+        acc.sumMileage += mileage;
+        acc.sumConsumption += car->getFuelConsumption();
+        acc.sumCost += car->cost_per_km();
+
+        if (acc.first)
+        {
+            acc.minMileage = acc.maxMileage = mileage;
+            acc.minKey = acc.maxKey = item.getKey();
+            acc.first = false;
+        }
+        else if (mileage < acc.minMileage)
+        {
+            acc.minMileage = mileage;
+            acc.minKey = item.getKey();
+        }
+        else if (mileage > acc.maxMileage)
+        {
+            acc.maxMileage = mileage;
+            acc.maxKey = item.getKey();
+        }
+    });
+
+    Stats result;
+    result.count = size();
+    result.totalMileage = acc.sumMileage;
+    result.avgMileage = acc.sumMileage / result.count;
+    result.minMileage = acc.minMileage;
+    result.maxMileage = acc.maxMileage;
+    result.minMileageKey = acc.minKey;
+    result.maxMileageKey = acc.maxKey;
+    result.avgConsumption = acc.sumConsumption / result.count;
+    result.avgCostPerKm = acc.sumCost / result.count;
+    return result;
+}
+
+vector<pair<long, string>> TaxiPark::insurance_expiring(const Date& today, int days) const
+{
+    long todaySerial = date_serial(today);
+    long limitSerial = todaySerial + days;
+
+    // STL container std::set keeps the report sorted by the remaining days
+    // and removes duplicates automatically.
+    std::set<pair<long, string>> report;
+    Algorithm::for_each(tree.begin(), tree.end(), [&report, limitSerial](const CarItem& item)
+    {
+        const TaxiCar* car = item.get();
+        if (!car)
+            return;
+        long serial = date_serial(car->getInsuranceEnd());
+        if (serial <= limitSerial)
+            report.insert({ serial, item.getKey() });
+    });
+
+    return vector<pair<long, string>>(report.begin(), report.end());
+}
+
+void TaxiPark::status_counts(int counts[3]) const
+{
+    for (int status = 0; status < 3; ++status)
+        counts[status] = Algorithm::count_if(tree.begin(), tree.end(),
+            [status](const CarItem& item)
+        {
+            return item.get() && item.get()->getStatus() == status;
+        });
+}
+
+int TaxiPark::apply_eco_discount(double percent)
+{
+    int changed = 0;
+    for (Iterator<CarItem> it = tree.begin(); it != tree.end(); ++it)
+    {
+        TaxiCar* car = it->get();
+        if (car && car->has_eco_discount())
+        {
+            car->setTariff(car->getTariff() * (1.0 - percent / 100.0));
+            ++changed;
+        }
+    }
+    return changed;
+}
+
+// ---------- structure info ----------
+
+int TaxiPark::size() const
+{
+    return tree.size();
+}
+
+bool TaxiPark::is_empty() const
+{
+    return tree.is_empty();
+}
+
+bool TaxiPark::is_sorted_by_key() const
+{
+    return Algorithm::is_sorted(tree.begin(), tree.end());
+}
+
+int TaxiPark::vin_index_size() const
+{
+    return static_cast<int>(vinIndex.size());
+}
+
+// ---------- trip log ----------
+
+void TaxiPark::add_trip(const Trip& trip)
+{
+    tripLog.push_back(trip);
+}
+
+void TaxiPark::clear_trips()
+{
+    tripLog.clear();
+}
+
+const std::vector<Trip>& TaxiPark::trip_list() const
+{
+    return tripLog;
+}
+
+void TaxiPark::clear()
+{
+    tree.clear();
+    vinIndex.clear();
+    undoLog.clear();
+}
+
+Container<CarItem>& TaxiPark::container()
+{
+    return tree;
+}
+
+const Container<CarItem>& TaxiPark::container() const
+{
+    return tree;
+}
+
+==================== TaxiPark.h ====================
+﻿#pragma once
+
+#include "CarItem.h"
+#include "Container.h"
+#include "Iterator.h"
+#include "Algorithm.h"
+#include "Record.h"
+
+#include <deque>
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+
+// Kursach. Class "TaxiPark" - the container class of the program. It uses:
+//   * the own Container<T> binary search tree (lab 7) as the main storage,
+//   * the own Iterator (lab 7) to traverse it,
+//   * the own Algorithm templates (lab 7) for filtering and counting,
+//   * STL containers and algorithms (std::map, std::deque, std::set,
+//     std::vector, std::sort) for the secondary index, the undo log and
+//     the sorted output.
+// Every add / remove / edit is recorded in the undo log so the last
+// actions can be cancelled (coursework requirement).
+
+class TaxiPark
+{
+public:
+    enum class SortKey
+    {
+        StateNumber,
+        Brand,
+        Model,
+        Year,
+        Mileage,
+        Insurance
+    };
+
+    struct Stats
+    {
+        int count = 0;
+        double totalMileage = 0.0;
+        double avgMileage = 0.0;
+        double minMileage = 0.0;
+        double maxMileage = 0.0;
+        std::string minMileageKey;
+        std::string maxMileageKey;
+        double avgConsumption = 0.0;
+        double avgCostPerKm = 0.0;
+    };
+
+private:
+    struct UndoAction
+    {
+        enum class Kind { Add, Remove, Edit };
+        Kind kind;
+        std::string key;
+        CarItem saved;      // Add: added record; Remove: removed record; Edit: OLD record
+    };
+
+    Container<CarItem> tree;                          // own BST (lab 7)
+    std::map<std::string, std::string> vinIndex;      // STL: VIN -> state number
+    std::deque<UndoAction> undoLog;                   // STL: undo of last actions
+    std::vector<Trip> tripLog;                        // minimal trip information
+
+    void add_internal(const CarItem& item);           // without undo record
+    bool remove_internal(const std::string& key);     // without undo record
+    void record_undo(const UndoAction& action);
+
+public:
+    TaxiPark();
+    ~TaxiPark();
+
+    // basic operations (all except queries are undoable)
+    bool add(const CarItem& item);
+    bool remove(const std::string& key);
+
+    // edit one field; the key (state number) is not changed.
+    // Returns nullptr on success, otherwise an error message.
+    const char* edit(const std::string& key, int field,
+        const std::string& strValue, double numValue, const Date& dateValue);
+
+    bool undo_last();
+    int undo_depth() const;
+
+    // queries
+    const CarItem* find(const std::string& key) const;
+    std::string find_by_vin(const std::string& vin) const;
+    std::vector<CarItem> find_by_status(int status) const;
+    std::vector<CarItem> find_by_brand(const std::string& substring) const;
+
+    // sorted output: own Iterator -> std::vector -> std::sort
+    std::vector<CarItem> sorted(SortKey key) const;
+
+    // filter by predicate: own Algorithm::filter over the own Iterator
+    template <typename Pred>
+    std::vector<CarItem> filter(Pred pred) const
+    {
+        std::vector<CarItem> result;
+        Algorithm::filter(tree.begin(), tree.end(), std::back_inserter(result), pred);
+        return result;
+    }
+
+    // reports built with the own Algorithm templates
+    Stats statistics() const;
+    std::vector<std::pair<long, std::string>> insurance_expiring(const Date& today, int days) const;
+    void status_counts(int counts[3]) const;
+    int apply_eco_discount(double percent);
+
+    // structure info
+    int size() const;
+    bool is_empty() const;
+    bool is_sorted_by_key() const;
+    int vin_index_size() const;
+
+    // minimal trip log (coursework: information about the trips)
+    void add_trip(const Trip& trip);
+    void clear_trips();
+    const std::vector<Trip>& trip_list() const;
+
+    void clear();
+    Container<CarItem>& container();
+    const Container<CarItem>& container() const;
+};
+
+==================== Vehicle.cpp ====================
+﻿#include "Vehicle.h"
+#include "Exc_Input.h"
+#include "ErrorCode.h"
+
+#include <algorithm>
+#include <cctype>
+
+using namespace std;
+
+Vehicle::Vehicle() : brand("Unknown"), color("Unknown"), year(2000), mileage(0.0)
+{
+    cout << "constructor Vehicle (Default)" << endl;
+}
+
+Vehicle::Vehicle(const string& brand, const string& color, int year, double mileage)
+    : brand(brand), color(color), year(year), mileage(mileage)
+{
+    cout << "constructor Vehicle (Custom)" << endl;
+}
+
+Vehicle::~Vehicle()
+{
+    cout << "destructor Vehicle" << endl;
+}
+
+string Vehicle::getBrand() const
+{
+    return brand;
+}
+
+void Vehicle::setBrand(const string& value)
+{
+    brand = value;
+}
+
+string Vehicle::getColor() const
+{
+    return color;
+}
+
+void Vehicle::setColor(const string& value)
+{
+    color = value;
+}
+
+int Vehicle::getYear() const
+{
+    return year;
+}
+
+void Vehicle::setYear(int value)
+{
+    year = value;
+}
+
+double Vehicle::getMileage() const
+{
+    return mileage;
+}
+
+void Vehicle::setMileage(double value)
+{
+    mileage = value;
+}
+
+const char* Vehicle::type_name() const
+{
+    return "Vehicle";
+}
+
+double Vehicle::cost_per_km() const
+{
+    return 0.0;
+}
+
+bool Vehicle::has_eco_discount() const
+{
+    return false;
+}
+
+void Vehicle::input(istream& is)
+{
+    brand = SafeInput::read_letters(is, "input brand: ");
+    color = SafeInput::read_letters(is, "input color: ");
+    year = static_cast<int>(SafeInput::read_int(is, "input year of release: ", 1950, 2026));
+    mileage = SafeInput::read_real(is, "input mileage (km): ", 0.0, 10000000.0);
+}
+
+void Vehicle::print_full(ostream& os) const
+{
+    os << "brand:      " << brand << "\n";
+    os << "color:      " << color << "\n";
+    os << "year:       " << year << "\n";
+    os << "mileage:    " << mileage << " km\n";
+}
+
+// ---------- helpers ----------
+
+string read_code(istream& is, const string& prompt, const string& allowed, size_t max_len)
+{
+    while (true)
+    {
+        cout << prompt;
+        string token;
+        if (!(is >> token))
+            throw Exc_input(INPUT_ERR_EOF, "Unexpected end of input.", "");
+
+        bool ok = !token.empty() && token.size() <= max_len;
+        for (char symbol : token)
+            if (allowed.find(symbol) == string::npos)
+            {
+                ok = false;
+                break;
+            }
+
+        if (ok)
+            return token;
+
+        string message = "Only the following characters are allowed here: " + allowed + ".";
+        if (token.size() > max_len)
+            message = "Field is too long (max " + to_string(max_len) + " characters).";
+        cout << Exc_input(INPUT_ERR_INVALID_LETTERS, message.c_str(), token.c_str()) << '\n';
+    }
+}
+
+bool date_before(const Date& a, const Date& b)
+{
+    return date_serial(a) < date_serial(b);
+}
+
+long date_serial(const Date& date)
+{
+    // days since 01.01.1970 (civil calendar algorithm)
+    long y = date.year;
+    unsigned m = static_cast<unsigned>(date.month);
+    unsigned d = static_cast<unsigned>(date.day);
+
+    y -= m <= 2;
+    const long era = (y >= 0 ? y : y - 399) / 400;
+    const unsigned yoe = static_cast<unsigned>(y - era * 400);
+    const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + static_cast<long>(doe) - 719468;
+}
+
+Date serial_date(long serial)
+{
+    serial += 719468;
+    const long era = (serial >= 0 ? serial : serial - 146096) / 146097;
+    const unsigned doe = static_cast<unsigned>(serial - era * 146097);
+    const unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const long y = static_cast<long>(yoe) + era * 400;
+    const unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    const unsigned mp = (5 * doy + 2) / 153;
+    const unsigned d = doy - (153 * mp + 2) / 5 + 1;
+    const unsigned m = mp + (mp < 10 ? 3 : -9);
+
+    Date date;
+    date.day = static_cast<int>(d);
+    date.month = static_cast<int>(m);
+    date.year = static_cast<int>(y + (m <= 2));
+    return date;
+}
+
+==================== Vehicle.h ====================
+﻿#pragma once
+
+#include "SafeFunc.h"
+#include <iostream>
+#include <string>
+
+// Kursach "Taxi park car registry". Level 1 of the inheritance hierarchy
+// (Vehicle -> Car -> TaxiCar -> SedanTaxi / MinivanTaxi / ElectricTaxi).
+class Vehicle
+{
+protected:
+    std::string brand;
+    std::string color;
+    int year;
+    double mileage;
+
+public:
+    Vehicle();
+    Vehicle(const std::string& brand, const std::string& color, int year, double mileage);
+    virtual ~Vehicle();
+
+    std::string getBrand() const;
+    void setBrand(const std::string& value);
+    std::string getColor() const;
+    void setColor(const std::string& value);
+    int getYear() const;
+    void setYear(int value);
+    double getMileage() const;
+    void setMileage(double value);
+
+    // polymorphic interface used by the containers and algorithms
+    virtual const char* type_name() const;
+    virtual double cost_per_km() const;
+    virtual bool has_eco_discount() const;
+
+    virtual void input(std::istream& is);
+    virtual void print_full(std::ostream& os) const;
+};
+
+// ---------- helpers shared by the hierarchy input/output ----------
+
+// Reads one non-empty token and checks that every character belongs to
+// "allowed" and the token is not longer than max_len characters.
+std::string read_code(std::istream& is, const std::string& prompt,
+    const std::string& allowed, std::size_t max_len);
+
+// Date comparison and conversion (used for sorting and reports).
+bool date_before(const Date& a, const Date& b);
+long date_serial(const Date& date);
+Date serial_date(long serial);
+
+==================== main.cpp ====================
+﻿// Kursach "Taxi park car registry" (program "Uchet avtomobiley v taksoparke").
+//
+// The program uses the files of the laboratory works:
+//   SafeFunc, MyException, ErrorCode, Exc_Input   - exception handling (labs 5-6)
+//   Container, Iterator, Algorithm                - own container / iterator /
+//                                                   algorithm classes (lab 7)
+//   STL set / map / deque / vector                - STL containers (lab 8)
+// together with the new class hierarchy Vehicle -> Car -> TaxiCar ->
+// SedanTaxi / MinivanTaxi / ElectricTaxi and the linked file storage
+// (taxi.dat + taxi.idx + taxi.txt).
+
+#include "TaxiPark.h"
+#include "SedanTaxi.h"
+#include "MinivanTaxi.h"
+#include "ElectricTaxi.h"
+#include "FileStore.h"
+#include "SafeFunc.h"
+#include "Exc_Input.h"
+#include "Exc_container.h"
+#include "Exc_file.h"
+#include "ErrorCode.h"
+
+#include <algorithm>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <string>
+#include <vector>
+
+using namespace std;
+
+static void print_items(const vector<CarItem>& items)
+{
+    if (items.empty())
+    {
+        cout << "No matching elements\n";
+        return;
+    }
+    TaxiCar::print_row_header(cout);
+    cout << "\n";
+    for (const CarItem& item : items)
+        cout << item << "\n";
+}
+
+// ---------- 1. add a car ----------
+
+static void action_add(TaxiPark& park)
+{
+    cout << "Choose car type\n";
+    cout << "1 - SedanTaxi\n";
+    cout << "2 - MinivanTaxi\n";
+    cout << "3 - ElectricTaxi\n";
+    int type = static_cast<int>(SafeInput::read_int(cin, "Your choice: ", 1, 3));
+
+    shared_ptr<TaxiCar> car = TaxiCar::create(type);
+    car->input(cin);
+
+    if (park.find(car->getStateNumber()))
+    {
+        cout << "Car with this state number already exists.\n";
+        return;
+    }
+
+    if (park.add(CarItem(car->getStateNumber(), car)))
+        cout << "Car added.\n";
+}
+
+// ---------- 2. show all (sorted) ----------
+
+static void action_show(const TaxiPark& park)
+{
+    if (park.is_empty())
+        throw Exc_container(ContainerEmpty, "Taxi park is empty.", park.size());
+
+    cout << "Sort by:\n";
+    cout << "1 - state number\n";
+    cout << "2 - brand\n";
+    cout << "3 - model\n";
+    cout << "4 - year of release\n";
+    cout << "5 - mileage\n";
+    cout << "6 - insurance end date\n";
+    int choice = static_cast<int>(SafeInput::read_int(cin, "Your choice: ", 1, 6));
+
+    TaxiPark::SortKey key = TaxiPark::SortKey::StateNumber;
+    switch (choice)
+    {
+    case 2: key = TaxiPark::SortKey::Brand; break;
+    case 3: key = TaxiPark::SortKey::Model; break;
+    case 4: key = TaxiPark::SortKey::Year; break;
+    case 5: key = TaxiPark::SortKey::Mileage; break;
+    case 6: key = TaxiPark::SortKey::Insurance; break;
+    }
+
+    print_items(park.sorted(key));
+}
+
+// ---------- 3. find ----------
+
+static void action_find(const TaxiPark& park)
+{
+    if (park.is_empty())
+        throw Exc_container(ContainerEmpty, "Taxi park is empty.", park.size());
+
+    cout << "Find by:\n";
+    cout << "1 - state number\n";
+    cout << "2 - VIN\n";
+    cout << "3 - status\n";
+    cout << "4 - brand contains substring\n";
+    int choice = static_cast<int>(SafeInput::read_int(cin, "Your choice: ", 1, 4));
+
+    vector<CarItem> found;
+    switch (choice)
+    {
+    case 1:
+    {
+        string key = read_code(cin, "input state number: ",
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-", 15);
+        const CarItem* item = park.find(key);
+        if (!item)
+        {
+            cout << "Car was not found.\n";
+            return;
+        }
+        found.push_back(*item);
+        break;
+    }
+    case 2:
+    {
+        string vin = read_code(cin, "input VIN: ",
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 23);
+        string key = park.find_by_vin(vin);
+        if (key.empty())
+        {
+            cout << "Car was not found.\n";
+            return;
+        }
+        found.push_back(*park.find(key));
+        break;
+    }
+    case 3:
+    {
+        int status = static_cast<int>(SafeInput::read_int(cin,
+            "input status (0 parked, 1 on trip, 2 repair): ", 0, 2));
+        found = park.find_by_status(status);
+        break;
+    }
+    default:
+    {
+        string sub = SafeInput::read_letters(cin, "input brand substring: ");
+        found = park.find_by_brand(sub);
+        break;
+    }
+    }
+
+    print_items(found);
+}
+
+// ---------- 4. edit (the key is not changed) ----------
+
+static void action_edit(TaxiPark& park)
+{
+    if (park.is_empty())
+        throw Exc_container(ContainerEmpty, "Taxi park is empty.", park.size());
+
+    string key = read_code(cin, "input state number of the car to edit: ",
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-", 15);
+    const CarItem* item = park.find(key);
+    if (!item || !item->get())
+    {
+        cout << "Car was not found.\n";
+        return;
+    }
+
+    item->get()->print_full(cout);
+
+    cout << "Field to edit:\n";
+    cout << "1 - brand\n";
+    cout << "2 - color\n";
+    cout << "3 - year of release\n";
+    cout << "4 - mileage\n";
+    cout << "5 - model\n";
+    if (item->get()->type_code() == TYPE_ELECTRIC)
+        cout << "6 - fuel type (fixed: electric)\n";
+    else
+        cout << "6 - fuel type\n";
+    cout << "7 - fuel consumption\n";
+    cout << "8 - VIN\n";
+    cout << "9 - insurance end date\n";
+    cout << "10 - status\n";
+    cout << "11 - tariff\n";
+    cout << "12 - " << item->get()->extra_name() << "\n";
+    cout << "13 - driver full name\n";
+    cout << "14 - driver license number\n";
+    cout << "15 - driver experience (years)\n";
+    int field = static_cast<int>(SafeInput::read_int(cin, "Your choice: ", 1, 15));
+
+    if (field == 6 && item->get()->type_code() == TYPE_ELECTRIC)
+    {
+        cout << "An electric taxi always runs on electricity - the fuel type cannot be changed.\n";
+        return;
+    }
+
+    string strValue;
+    double numValue = 0.0;
+    Date dateValue;
+
+    switch (field)
+    {
+    case 1:  strValue = SafeInput::read_letters(cin, "input new brand: "); break;
+    case 2:  strValue = SafeInput::read_letters(cin, "input new color: "); break;
+    case 3:  numValue = SafeInput::read_int(cin, "input new year of release: ", 1950, 2026); break;
+    case 4:  numValue = SafeInput::read_real(cin, "input new mileage (km): ", 0.0, 10000000.0); break;
+    case 5:  strValue = read_code(cin, "input new model: ",
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 31); break;
+    case 6:  numValue = SafeInput::read_int(cin,
+        "input new fuel type (0 petrol, 1 diesel, 2 gas, 3 electric, 4 hybrid): ", 0, 4); break;
+    case 7:  numValue = SafeInput::read_real(cin, "input new fuel consumption (l/100km): ", 0.1, 100.0); break;
+    case 8:  strValue = read_code(cin, "input new VIN: ",
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 23); break;
+    case 9:  dateValue = SafeInput::read_date(cin, "input new insurance end date (dd.mm.yyyy): "); break;
+    case 10: numValue = SafeInput::read_int(cin, "input new status (0 parked, 1 on trip, 2 repair): ", 0, 2); break;
+    case 11: numValue = SafeInput::read_real(cin, "input new tariff (BYN per km): ", 0.01, 1000.0); break;
+    case 13:
+    {
+        string surname = SafeInput::read_letters(cin, "input new driver surname: ");
+        string name = SafeInput::read_letters(cin, "input new driver first name: ");
+        strValue = surname + " " + name;
+        break;
+    }
+    case 14: strValue = read_code(cin, "input new driver license number: ",
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 19); break;
+    case 15: numValue = SafeInput::read_int(cin, "input new driver experience (years): ", 0, 80); break;
+    default:
+        if (item->get()->type_code() == TYPE_MINIVAN)
+            numValue = SafeInput::read_int(cin, "input new seats (2..9): ", 2, 9);
+        else if (item->get()->type_code() == TYPE_ELECTRIC)
+            numValue = SafeInput::read_real(cin, "input new battery capacity (kWh): ", 5.0, 300.0);
+        else
+            numValue = SafeInput::read_real(cin, "input new trunk volume (l): ", 10.0, 500.0);
+        break;
+    }
+
+    const char* error = park.edit(key, field, strValue, numValue, dateValue);
+    if (error)
+        cout << error << "\n";
+    else
+        cout << "Car edited (use item 6 to cancel).\n";
+}
+
+// ---------- 5. delete ----------
+
+static void action_delete(TaxiPark& park)
+{
+    string key = read_code(cin, "input state number of the car to delete: ",
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-", 15);
+    if (park.remove(key))
+        cout << "Car deleted (use item 6 to cancel).\n";
+    else
+        cout << "Car was not found.\n";
+}
+
+// ---------- 7. reports and algorithms ----------
+
+static void action_reports(TaxiPark& park)
+{
+    if (park.is_empty())
+        throw Exc_container(ContainerEmpty, "Taxi park is empty.", park.size());
+
+    cout << "Reports:\n";
+    cout << "1 - mileage and fuel statistics\n";
+    cout << "2 - cars with insurance expiring soon\n";
+    cout << "3 - cars by status\n";
+    cout << "4 - filter by mileage range\n";
+    cout << "5 - apply eco discount to electric taxis\n";
+    cout << "6 - structure info\n";
+    int choice = static_cast<int>(SafeInput::read_int(cin, "Your choice: ", 1, 6));
+
+    switch (choice)
+    {
+    case 1:
+    {
+        TaxiPark::Stats stats = park.statistics();
+        cout << "cars:                " << stats.count << "\n";
+        cout << "total mileage:       " << stats.totalMileage << " km\n";
+        cout << "average mileage:     " << stats.avgMileage << " km\n";
+        cout << "min mileage:         " << stats.minMileage << " km (" << stats.minMileageKey << ")\n";
+        cout << "max mileage:         " << stats.maxMileage << " km (" << stats.maxMileageKey << ")\n";
+        cout << "avg consumption:     " << stats.avgConsumption << " l/100km\n";
+        cout << "avg cost per km:     " << stats.avgCostPerKm << " BYN\n";
+        break;
+    }
+    case 2:
+    {
+        Date today = SafeInput::read_date(cin, "input today's date (dd.mm.yyyy): ");
+        int days = static_cast<int>(SafeInput::read_int(cin, "input window (days): ", 0, 3660));
+        vector<pair<long, string>> report = park.insurance_expiring(today, days);
+        if (report.empty())
+        {
+            cout << "No cars with insurance expiring in this window.\n";
+            break;
+        }
+        long todaySerial = date_serial(today);
+        for (const auto& entry : report)
+        {
+            long left = entry.first - todaySerial;
+            const CarItem* item = park.find(entry.second);
+            cout << entry.second << "  insurance " << (item && item->get() ? item->get()->getInsuranceEnd() : Date());
+            if (left < 0)
+                cout << "  EXPIRED " << -left << " day(s) ago\n";
+            else
+                cout << "  " << left << " day(s) left\n";
+        }
+        break;
+    }
+    case 3:
+    {
+        int counts[3];
+        park.status_counts(counts);
+        cout << "Parked:     " << counts[0] << "\n";
+        cout << "On trip:    " << counts[1] << "\n";
+        cout << "In repair:  " << counts[2] << "\n";
+        break;
+    }
+    case 4:
+    {
+        double low = SafeInput::read_real(cin, "input min mileage (km): ", 0.0, 10000000.0);
+        double high = SafeInput::read_real(cin, "input max mileage (km): ", low, 10000000.0);
+        print_items(park.filter([low, high](const CarItem& item)
+        {
+            return item.get() && item.get()->getMileage() >= low && item.get()->getMileage() <= high;
+        }));
+        break;
+    }
+    case 5:
+    {
+        double percent = SafeInput::read_real(cin, "input discount (%): ", 1.0, 90.0);
+        int changed = park.apply_eco_discount(percent);
+        cout << "Discount applied to " << changed << " electric taxi(s).\n";
+        break;
+    }
+    default:
+    {
+        cout << "cars in the park:       " << park.size() << "\n";
+        cout << "STL VIN index entries:  " << park.vin_index_size() << "\n";
+        cout << "undo log depth:         " << park.undo_depth() << "\n";
+        cout << "tree sorted by key:     " << (park.is_sorted_by_key() ? "yes" : "no") << "\n";
+        break;
+    }
+    }
+}
+
+// ---------- 8. trips (minimal information about the trips) ----------
+
+static void action_trips(TaxiPark& park)
+{
+    cout << "Trips:\n";
+    cout << "1 - add trip\n";
+    cout << "2 - show all trips (sorted by date)\n";
+    cout << "0 - back\n";
+    int choice = static_cast<int>(SafeInput::read_int(cin, "Your choice: ", 0, 2));
+
+    if (choice == 1)
+    {
+        string key = read_code(cin, "input state number of the car: ",
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-", 15);
+        const CarItem* item = park.find(key);
+        if (!item || !item->get())
+        {
+            cout << "Car was not found.\n";
+            return;
+        }
+
+        Trip trip;
+        trip.stateNumber = key;
+        trip.driverName = item->get()->getDriverName();
+        trip.date = SafeInput::read_date(cin, "input trip date (dd.mm.yyyy): ");
+        trip.distance = SafeInput::read_real(cin, "input trip distance (km): ", 0.1, 100000.0);
+        park.add_trip(trip);
+        cout << "Trip added.\n";
+        return;
+    }
+
+    if (choice == 2)
+    {
+        const vector<Trip>& trips = park.trip_list();
+        if (trips.empty())
+        {
+            cout << "No trips recorded.\n";
+            return;
+        }
+
+        vector<Trip> ordered = trips;
+        sort(ordered.begin(), ordered.end(), [](const Trip& a, const Trip& b)
+        {
+            if (date_serial(a.date) != date_serial(b.date))
+                return date_serial(a.date) < date_serial(b.date);
+            return a.stateNumber < b.stateNumber;
+        });
+
+        cout << "|" << left << setw(12) << "Date"
+            << "|" << setw(10) << "State num"
+            << "|" << setw(18) << "Driver"
+            << "|" << setw(10) << "Distance" << "\n";
+        double total = 0.0;
+        for (const Trip& trip : ordered)
+        {
+            total += trip.distance;
+            cout << "|" << left << setw(12) << trip.date
+                << "|" << setw(10) << trip.stateNumber
+                << "|" << setw(18) << trip.driverName
+                << "|" << setw(10) << trip.distance << "\n";
+        }
+        cout << "trips: " << ordered.size() << "\n";
+        cout << "total distance: " << total << " km\n";
+    }
+}
+
+// ---------- 9 / 10. load and save ----------
+
+static void action_load(TaxiPark& park)
+{
+    cout << "Load from:\n";
+    cout << "1 - text files (taxi.txt + trips.txt)\n";
+    cout << "2 - binary files (taxi.dat + taxi.idx + trips.dat)\n";
+    int choice = static_cast<int>(SafeInput::read_int(cin, "Your choice: ", 1, 2));
+    if (choice == 1)
+    {
+        FileStore::load_text(park);
+        if (FileStore::trips_file_exists("trips.txt"))
+            FileStore::load_trips_text(park);
+        else
+            cout << "trips.txt was not found - the trips were not loaded.\n";
+    }
+    else
+    {
+        FileStore::load_binary(park);
+        cout << "Loaded " << park.size() << " record(s) from taxi.dat + taxi.idx\n";
+        if (FileStore::trips_file_exists())
+            FileStore::load_trips_binary(park);
+        else
+            cout << "trips.dat was not found - the trips were not loaded.\n";
+    }
+}
+
+static void action_save(const TaxiPark& park)
+{
+    cout << "Save to:\n";
+    cout << "1 - text files (taxi.txt + trips.txt)\n";
+    cout << "2 - binary files (taxi.dat + taxi.idx + trips.dat)\n";
+    int choice = static_cast<int>(SafeInput::read_int(cin, "Your choice: ", 1, 2));
+    if (choice == 1)
+    {
+        FileStore::save_text(park);
+        FileStore::save_trips_text(park);
+    }
+    else
+    {
+        FileStore::save_binary(park);
+        FileStore::save_trips_binary(park);
+    }
+    cout << "Saved " << park.size() << " car(s) and "
+        << park.trip_list().size() << " trip(s).\n";
+}
+
+int main()
+{
+    cout << "===== Taxi park - car registry (coursework) =====\n";
+
+    TaxiPark park;
+
+    // auto-load the previous session data if the files exist
+    try
+    {
+        if (FileStore::data_file_exists())
+        {
+            FileStore::load_binary(park);
+            cout << "Previous data loaded from taxi.dat + taxi.idx (" << park.size() << " record(s)).\n";
+        }
+        else
+        {
+            ifstream text("taxi.txt");
+            if (text.good())
+            {
+                text.close();
+                FileStore::load_text(park);
+            }
+            else
+            {
+                cout << "No data files found - starting with an empty taxi park.\n";
+            }
+        }
+    }
+    catch (const MyException& error)
+    {
+        cout << "Auto-load failed: " << error << "\n";
+    }
+
+    // auto-load the trip log (independent of the car data)
+    try
+    {
+        if (FileStore::trips_file_exists())
+            FileStore::load_trips_binary(park);
+        else
+        {
+            ifstream tripsText("trips.txt");
+            if (tripsText.good())
+            {
+                tripsText.close();
+                FileStore::load_trips_text(park);
+            }
+        }
+    }
+    catch (const MyException& error)
+    {
+        cout << "Auto-load of trips failed: " << error << "\n";
+    }
+
+    bool running = true;
+    try
+    {
+        while (running)
+        {
+            cout << "\n1 - Add car\n";
+            cout << "2 - Show all (sorted)\n";
+            cout << "3 - Find\n";
+            cout << "4 - Edit car\n";
+            cout << "5 - Delete car\n";
+            cout << "6 - Undo last action\n";
+            cout << "7 - Reports and algorithms\n";
+            cout << "8 - Trips (add / show)\n";
+            cout << "9 - Load from file\n";
+            cout << "10 - Save to file\n";
+            cout << "0 - Exit\n";
+
+            int choice = static_cast<int>(SafeInput::read_int(cin, "Your choice: ", 0, 10));
+
+            try
+            {
+                switch (choice)
+                {
+                case 1: action_add(park); break;
+                case 2: action_show(park); break;
+                case 3: action_find(park); break;
+                case 4: action_edit(park); break;
+                case 5: action_delete(park); break;
+                case 6:
+                    if (park.undo_last())
+                        cout << "Last action cancelled.\n";
+                    else
+                        throw Exc_undo(301, "There is nothing to undo.");
+                    break;
+                case 7: action_reports(park); break;
+                case 8: action_trips(park); break;
+                case 9: action_load(park); break;
+                case 10: action_save(park); break;
+                case 0:
+                {
+                    cout << "Save before exit? (0 - no, 1 - text files, 2 - binary files): ";
+                    int save = static_cast<int>(SafeInput::read_int(cin, "", 0, 2));
+                    if (save == 1)
+                    {
+                        FileStore::save_text(park);
+                        FileStore::save_trips_text(park);
+                    }
+                    else if (save == 2)
+                    {
+                        FileStore::save_binary(park);
+                        FileStore::save_trips_binary(park);
+                    }
+                    running = false;
+                    break;
+                }
+                }
+            }
+            catch (const Exc_input& error)
+            {
+                if (error.getCode() == INPUT_ERR_EOF)
+                    throw;
+                cout << error << "\n";
+            }
+            catch (const MyException& error)
+            {
+                cout << error << "\n";
+            }
+        }
+    }
+    catch (const Exc_input& error)
+    {
+        cout << error << "\n";
+    }
+    catch (const MyException& error)
+    {
+        cout << error << "\n";
+    }
+    catch (const std::exception& error)
+    {
+        cout << "error: " << error.what() << "\n";
+    }
+
+    cout << "Bye.\n";
+    return 0;
+}
+
