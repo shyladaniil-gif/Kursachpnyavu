@@ -26,6 +26,9 @@ public:
     int32_t type_code() const override;
     TaxiCar* clone() const override;
 
+    // an electric taxi always runs on electricity - the fuel type is fixed
+    int forced_fuel_type() const override;
+
     bool has_eco_discount() const override;
     double cost_per_km() const override;
 

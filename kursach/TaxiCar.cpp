@@ -31,7 +31,8 @@ namespace
 }
 
 TaxiCar::TaxiCar()
-    : stateNumber("0000AA-0"), vin("UNKNOWN"), status(STATUS_PARKED), tariff(0.0)
+    : stateNumber("0000AA-0"), vin("UNKNOWN"), status(STATUS_PARKED), tariff(0.0),
+    driverName("Unknown"), driverLicense("0000000"), driverExperience(0)
 {
     insuranceEnd.day = 1;
     insuranceEnd.month = 1;
@@ -45,7 +46,8 @@ TaxiCar::TaxiCar(const string& brand, const string& color, int year, double mile
     int status, double tariff)
     : Car(brand, color, year, mileage, model, fuelType, fuelConsumption),
     stateNumber(stateNumber), vin(vin), insuranceEnd(insuranceEnd),
-    status(status), tariff(tariff)
+    status(status), tariff(tariff), driverName("Unknown"), driverLicense("0000000"),
+    driverExperience(0)
 {
     cout << "constructor TaxiCar (Custom)" << endl;
 }
@@ -105,6 +107,36 @@ void TaxiCar::setTariff(double value)
     tariff = value;
 }
 
+string TaxiCar::getDriverName() const
+{
+    return driverName;
+}
+
+void TaxiCar::setDriverName(const string& value)
+{
+    driverName = value;
+}
+
+string TaxiCar::getDriverLicense() const
+{
+    return driverLicense;
+}
+
+void TaxiCar::setDriverLicense(const string& value)
+{
+    driverLicense = value;
+}
+
+int TaxiCar::getDriverExperience() const
+{
+    return driverExperience;
+}
+
+void TaxiCar::setDriverExperience(int value)
+{
+    driverExperience = value;
+}
+
 const char* TaxiCar::status_name(int status)
 {
     static const char* names[] = { "Parked", "On trip", "In repair" };
@@ -148,6 +180,14 @@ void TaxiCar::input(istream& is)
     status = static_cast<int>(SafeInput::read_int(is,
         "input status (0 parked, 1 on trip, 2 repair): ", 0, 2));
     tariff = SafeInput::read_real(is, "input tariff (BYN per km): ", 0.01, 1000.0);
+    // the assigned driver (coursework: minimal information about drivers)
+    string surname = SafeInput::read_letters(is, "input driver surname: ");
+    string name = SafeInput::read_letters(is, "input driver first name: ");
+    driverName = surname + " " + name;
+    driverLicense = read_code(is, "input driver license number: ",
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 19);
+    driverExperience = static_cast<int>(SafeInput::read_int(is,
+        "input driver experience (years): ", 0, 80));
 }
 
 void TaxiCar::print_full(ostream& os) const
@@ -159,6 +199,9 @@ void TaxiCar::print_full(ostream& os) const
     os << "insurance:  " << insuranceEnd << "\n";
     os << "status:     " << status_name(status) << "\n";
     os << "tariff:     " << tariff << " BYN/km\n";
+    os << "driver:     " << driverName << "\n";
+    os << "license:    " << driverLicense << "\n";
+    os << "experience: " << driverExperience << " y\n";
 }
 
 void TaxiCar::print_row(ostream& os) const
@@ -173,7 +216,8 @@ void TaxiCar::print_row(ostream& os) const
         << "|" << setw(10) << status_name(status)
         << "|" << setw(8) << tariff
         << "|" << setw(12) << extra_name()
-        << "|" << getExtra();
+        << "|" << setw(8) << getExtra()
+        << "|" << setw(14) << driverName;
 }
 
 void TaxiCar::print_row_header(ostream& os)
@@ -188,7 +232,8 @@ void TaxiCar::print_row_header(ostream& os)
         << "|" << setw(10) << "Status"
         << "|" << setw(8) << "Tariff"
         << "|" << setw(12) << "Extra"
-        << "|" << "Value";
+        << "|" << setw(8) << "Value"
+        << "|" << setw(14) << "Driver";
 }
 
 void TaxiCar::to_record(RawRecord& rec) const
@@ -212,6 +257,9 @@ void TaxiCar::to_record(RawRecord& rec) const
     rec.status = status;
     rec.tariff = tariff;
     rec.extra1 = getExtra();
+    copy_cstr(rec.driverName, sizeof(rec.driverName), driverName);
+    copy_cstr(rec.driverLicense, sizeof(rec.driverLicense), driverLicense);
+    rec.driverExperience = driverExperience;
 }
 
 shared_ptr<TaxiCar> TaxiCar::from_record(const RawRecord& rec)
@@ -224,7 +272,10 @@ shared_ptr<TaxiCar> TaxiCar::from_record(const RawRecord& rec)
     object->setColor(from_cstr(rec.color, sizeof(rec.color)));
     object->setYear(rec.year);
     object->setMileage(rec.mileage);
-    object->setFuelType(rec.fuelType);
+    if (rec.typeCode == TYPE_ELECTRIC)
+        object->setFuelType(FUEL_ELECTRIC);   // always electric, no choice
+    else
+        object->setFuelType(rec.fuelType);
     object->setFuelConsumption(rec.fuelConsumption);
     Date date;
     date.day = rec.insDay;
@@ -234,6 +285,9 @@ shared_ptr<TaxiCar> TaxiCar::from_record(const RawRecord& rec)
     object->setStatus(rec.status);
     object->setTariff(rec.tariff);
     object->setExtra(rec.extra1);
+    object->setDriverName(from_cstr(rec.driverName, sizeof(rec.driverName)));
+    object->setDriverLicense(from_cstr(rec.driverLicense, sizeof(rec.driverLicense)));
+    object->setDriverExperience(rec.driverExperience);
     return object;
 }
 
@@ -242,7 +296,8 @@ void TaxiCar::to_text(ostream& os) const
     os << type_code() << '|' << stateNumber << '|' << vin << '|' << brand << '|'
         << model << '|' << color << '|' << year << '|' << mileage << '|'
         << fuelType << '|' << fuelConsumption << '|' << insuranceEnd << '|'
-        << status << '|' << tariff << '|' << getExtra();
+        << status << '|' << tariff << '|' << getExtra() << '|'
+        << driverName << '|' << driverLicense << '|' << driverExperience;
 }
 
 shared_ptr<TaxiCar> TaxiCar::from_text(const string& line, int lineNo)
@@ -253,9 +308,10 @@ shared_ptr<TaxiCar> TaxiCar::from_text(const string& line, int lineNo)
     while (getline(stream, part, '|'))
         parts.push_back(part);
 
-    if (parts.size() != 14)
+    // 17 fields - the current format, 14 fields - the old one without drivers
+    if (parts.size() != 17 && parts.size() != 14)
         throw Exc_file(FileFormat,
-            "Text record must contain exactly 14 fields separated by '|'.",
+            "Text record must contain 17 fields separated by '|' (14 in old files).",
             "line " + to_string(lineNo));
 
     try
@@ -270,12 +326,21 @@ shared_ptr<TaxiCar> TaxiCar::from_text(const string& line, int lineNo)
         object->setColor(parts[5]);
         object->setYear(static_cast<int>(SafeInput::parse_long(parts[6])));
         object->setMileage(SafeInput::parse_double(parts[7]));
-        object->setFuelType(static_cast<int>(SafeInput::parse_long(parts[8])));
+        if (typeCode == TYPE_ELECTRIC)
+            object->setFuelType(FUEL_ELECTRIC);   // always electric, no choice
+        else
+            object->setFuelType(static_cast<int>(SafeInput::parse_long(parts[8])));
         object->setFuelConsumption(SafeInput::parse_double(parts[9]));
         object->setInsuranceEnd(SafeInput::parse_date(parts[10]));
         object->setStatus(static_cast<int>(SafeInput::parse_long(parts[11])));
         object->setTariff(SafeInput::parse_double(parts[12]));
         object->setExtra(SafeInput::parse_double(parts[13]));
+        if (parts.size() == 17)
+        {
+            object->setDriverName(parts[14]);
+            object->setDriverLicense(parts[15]);
+            object->setDriverExperience(static_cast<int>(SafeInput::parse_long(parts[16])));
+        }
         return object;
     }
     catch (const Exc_input& error)

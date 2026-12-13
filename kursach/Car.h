@@ -2,6 +2,16 @@
 
 #include "Vehicle.h"
 
+// Fuel types (the code is stored in the files).
+enum : int
+{
+    FUEL_PETROL = 0,
+    FUEL_DIESEL = 1,
+    FUEL_GAS = 2,
+    FUEL_ELECTRIC = 3,
+    FUEL_HYBRID = 4
+};
+
 // Kursach. Level 2 of the hierarchy: a passenger car.
 class Car : public Vehicle
 {
@@ -24,6 +34,11 @@ public:
     void setFuelConsumption(double value);
 
     static const char* fuel_name(int fuelType);
+
+    // An electric car always runs on electricity: it returns FUEL_ELECTRIC,
+    // and the input code then does not offer a fuel choice. The base
+    // implementation returns -1 (free choice of any fuel type).
+    virtual int forced_fuel_type() const;
 
     const char* type_name() const override;
     void input(std::istream& is) override;

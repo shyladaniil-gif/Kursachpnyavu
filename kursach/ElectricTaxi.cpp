@@ -53,6 +53,11 @@ TaxiCar* ElectricTaxi::clone() const
     return new ElectricTaxi(*this);
 }
 
+int ElectricTaxi::forced_fuel_type() const
+{
+    return FUEL_ELECTRIC;   // choosing the fuel type makes no sense here
+}
+
 bool ElectricTaxi::has_eco_discount() const
 {
     return true;

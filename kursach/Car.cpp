@@ -59,6 +59,11 @@ const char* Car::fuel_name(int fuelType)
     return names[fuelType];
 }
 
+int Car::forced_fuel_type() const
+{
+    return -1;   // any fuel type can be chosen
+}
+
 const char* Car::type_name() const
 {
     return "Car";
@@ -69,8 +74,18 @@ void Car::input(istream& is)
     Vehicle::input(is);
     model = read_code(is, "input model: ",
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 31);
-    fuelType = static_cast<int>(SafeInput::read_int(is,
-        "input fuel type (0 petrol, 1 diesel, 2 gas, 3 electric, 4 hybrid): ", 0, 4));
+    int forced = forced_fuel_type();
+    if (forced >= 0)
+    {
+        // e.g. an electric car: the fuel type is not chosen, it is fixed
+        fuelType = forced;
+        cout << "fuel type:  " << fuel_name(fuelType) << " (fixed for this car type)\n";
+    }
+    else
+    {
+        fuelType = static_cast<int>(SafeInput::read_int(is,
+            "input fuel type (0 petrol, 1 diesel, 2 gas, 3 electric, 4 hybrid): ", 0, 4));
+    }
     fuelConsumption = SafeInput::read_real(is, "input fuel consumption (l/100km): ", 0.1, 100.0);
 }
 

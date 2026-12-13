@@ -31,6 +31,9 @@ protected:
     Date insuranceEnd;
     int status;                // 0 parked, 1 on trip, 2 repair
     double tariff;             // BYN per km
+    std::string driverName;    // full name of the assigned driver
+    std::string driverLicense; // driver's license number
+    int driverExperience;      // driving experience, years
 
 public:
     TaxiCar();
@@ -50,6 +53,12 @@ public:
     void setStatus(int value);
     double getTariff() const;
     void setTariff(double value);
+    std::string getDriverName() const;
+    void setDriverName(const std::string& value);
+    std::string getDriverLicense() const;
+    void setDriverLicense(const std::string& value);
+    int getDriverExperience() const;
+    void setDriverExperience(int value);
 
     static const char* status_name(int status);
 
@@ -76,7 +85,9 @@ public:
     static std::shared_ptr<TaxiCar> from_record(const RawRecord& rec);
 
     // text line serialization: typeCode|stateNumber|vin|brand|model|color|
-    // year|mileage|fuelType|fuelConsumption|dd.mm.yyyy|status|tariff|extra
+    // year|mileage|fuelType|fuelConsumption|dd.mm.yyyy|status|tariff|extra|
+    // driverName|driverLicense|driverExperience (the first line of the file
+    // is the table header with the field names)
     virtual void to_text(std::ostream& os) const;
     static std::shared_ptr<TaxiCar> from_text(const std::string& line, int lineNo);
 

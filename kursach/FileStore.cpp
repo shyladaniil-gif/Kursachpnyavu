@@ -1,11 +1,13 @@
 ﻿#include "FileStore.h"
 #include "Exc_file.h"
+#include "Exc_Input.h"
 #include "ErrorCode.h"
 
 #include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <map>
+#include <sstream>
 #include <vector>
 
 using namespace std;
@@ -14,7 +16,16 @@ namespace
 {
     const char* const DATA_MAGIC = "TAXIPARK";
     const char* const INDEX_MAGIC = "TAXIIDX1";
-    const int32_t FILE_VERSION = 1;
+    const int32_t FILE_VERSION = 2;      // 2 = records with driver information
+
+    const char* const TRIPS_MAGIC = "TAXITRIP";
+    const int32_t TRIPS_VERSION = 1;
+
+    // table headers of the text files (the first line, for convenience)
+    const char* const TEXT_HEADER =
+        "typeCode|stateNumber|vin|brand|model|color|year|mileage|fuelType|fuelConsumption"
+        "|insuranceEnd|status|tariff|extra|driverName|driverLicense|driverExperience";
+    const char* const TRIPS_TEXT_HEADER = "date|stateNumber|driverName|distance";
 
     bool magic_ok(const char* magic, const char* expected)
     {
@@ -77,8 +88,12 @@ void FileStore::save_binary(const TaxiPark& park, const string& dataPath, const 
     dat.seekg(0, ios::beg);
     if (!dat.read(reinterpret_cast<char*>(&header), sizeof(header)))
         throw Exc_file(FileRead, "Cannot read data file header.", dataPath);
-    if (!magic_ok(header.magic, DATA_MAGIC) || header.version != FILE_VERSION)
+    if (!magic_ok(header.magic, DATA_MAGIC))
         throw Exc_file(FileFormat, "Data file has an unknown format.", dataPath);
+    if (header.version != FILE_VERSION)
+        throw Exc_file(FileFormat,
+            "Data file version is not supported - delete the old files or load the text file.",
+            dataPath);
 
     // ---------- scan the slots ----------
     dat.seekg(0, ios::end);
@@ -199,8 +214,12 @@ void FileStore::load_binary(TaxiPark& park, const string& dataPath, const string
     FileHeader header;
     if (!dat.read(reinterpret_cast<char*>(&header), sizeof(header)))
         throw Exc_file(FileRead, "Cannot read data file header.", dataPath);
-    if (!magic_ok(header.magic, DATA_MAGIC) || header.version != FILE_VERSION)
+    if (!magic_ok(header.magic, DATA_MAGIC))
         throw Exc_file(FileFormat, "Data file has an unknown format.", dataPath);
+    if (header.version != FILE_VERSION)
+        throw Exc_file(FileFormat,
+            "Data file version is not supported - delete the old files or load the text file.",
+            dataPath);
 
     // ---------- read the index file (the defined link between the files) ----------
     vector<shared_ptr<TaxiCar>> cars;
@@ -272,6 +291,9 @@ void FileStore::save_text(const TaxiPark& park, const string& path)
     if (!out)
         throw Exc_file(FileOpen, "Cannot create text file.", path);
 
+    // the first line is the table header with the field names
+    out << TEXT_HEADER << '\n';
+
     for (Iterator<CarItem> it = park.container().begin(); it != park.container().end(); ++it)
     {
         if (it->get())
@@ -296,7 +318,11 @@ void FileStore::load_text(TaxiPark& park, const string& path)
     while (getline(in, line))
     {
         ++lineNo;
-        if (line.empty())
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        // the table header / comment lines: a data line starts with the
+        // type code (a digit)
+        if (line.empty() || line[0] < '0' || line[0] > '9')
             continue;
         cars.push_back(TaxiCar::from_text(line, lineNo));
     }
@@ -314,4 +340,152 @@ void FileStore::load_text(TaxiPark& park, const string& path)
     }
 
     cout << "Loaded " << loaded << " record(s) from " << path << "\n";
+}
+
+// ---------- trips ----------
+
+void FileStore::save_trips_binary(const TaxiPark& park, const string& path)
+{
+    ofstream out(path, ios::binary | ios::trunc);
+    if (!out)
+        throw Exc_file(FileOpen, "Cannot create trips file.", path);
+
+    const vector<Trip>& trips = park.trip_list();
+
+    TripHeader header;
+    memset(&header, 0, sizeof(header));
+    memcpy(header.magic, TRIPS_MAGIC, 8);
+    header.version = TRIPS_VERSION;
+    header.count = static_cast<int32_t>(trips.size());
+    out.write(reinterpret_cast<const char*>(&header), sizeof(header));
+
+    for (const Trip& trip : trips)
+    {
+        RawTrip rec;
+        memset(&rec, 0, sizeof(rec));
+        rec.day = trip.date.day;
+        rec.month = trip.date.month;
+        rec.year = trip.date.year;
+        memcpy(rec.stateNumber, trip.stateNumber.data(),
+            min(sizeof(rec.stateNumber) - 1, trip.stateNumber.size()));
+        memcpy(rec.driverName, trip.driverName.data(),
+            min(sizeof(rec.driverName) - 1, trip.driverName.size()));
+        rec.distance = trip.distance;
+        out.write(reinterpret_cast<const char*>(&rec), sizeof(rec));
+    }
+
+    if (!out)
+        throw Exc_file(FileWrite, "Cannot write trips file.", path);
+}
+
+void FileStore::load_trips_binary(TaxiPark& park, const string& path)
+{
+    ifstream in(path, ios::binary);
+    if (!in)
+        throw Exc_file(FileOpen, "Cannot open trips file.", path);
+
+    TripHeader header;
+    if (!in.read(reinterpret_cast<char*>(&header), sizeof(header)))
+        throw Exc_file(FileRead, "Cannot read trips file header.", path);
+    if (!magic_ok(header.magic, TRIPS_MAGIC) || header.version != TRIPS_VERSION || header.count < 0)
+        throw Exc_file(FileFormat, "Trips file has an unknown format.", path);
+
+    // ---------- parse all records first: on error the trips stay unchanged ----------
+    vector<Trip> trips;
+    for (int32_t i = 0; i < header.count; ++i)
+    {
+        RawTrip rec;
+        if (!in.read(reinterpret_cast<char*>(&rec), sizeof(rec)))
+            throw Exc_file(FileRead, "Cannot read trips file record.", path);
+
+        Trip trip;
+        trip.date.day = rec.day;
+        trip.date.month = rec.month;
+        trip.date.year = rec.year;
+        trip.stateNumber.assign(rec.stateNumber, strnlen(rec.stateNumber, sizeof(rec.stateNumber)));
+        trip.driverName.assign(rec.driverName, strnlen(rec.driverName, sizeof(rec.driverName)));
+        trip.distance = rec.distance;
+        trips.push_back(trip);
+    }
+
+    park.clear_trips();
+    for (const Trip& trip : trips)
+        park.add_trip(trip);
+}
+
+void FileStore::save_trips_text(const TaxiPark& park, const string& path)
+{
+    ofstream out(path, ios::trunc);
+    if (!out)
+        throw Exc_file(FileOpen, "Cannot create trips text file.", path);
+
+    // the first line is the table header with the field names
+    out << TRIPS_TEXT_HEADER << '\n';
+
+    for (const Trip& trip : park.trip_list())
+        out << trip.date << '|' << trip.stateNumber << '|' << trip.driverName
+            << '|' << trip.distance << '\n';
+
+    if (!out)
+        throw Exc_file(FileWrite, "Cannot write trips text file.", path);
+}
+
+void FileStore::load_trips_text(TaxiPark& park, const string& path)
+{
+    ifstream in(path);
+    if (!in)
+        throw Exc_file(FileOpen, "Cannot open trips text file.", path);
+
+    // ---------- parse all records first: on error the trips stay unchanged ----------
+    vector<Trip> trips;
+    string line;
+    int lineNo = 0;
+    while (getline(in, line))
+    {
+        ++lineNo;
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        // the table header / comment lines: a trip line starts with the date
+        if (line.empty() || line[0] < '0' || line[0] > '9')
+            continue;
+
+        vector<string> parts;
+        stringstream stream(line);
+        string part;
+        while (getline(stream, part, '|'))
+            parts.push_back(part);
+
+        if (parts.size() != 4)
+            throw Exc_file(FileFormat,
+                "Trip record must contain 4 fields separated by '|'.",
+                "line " + to_string(lineNo));
+
+        try
+        {
+            Trip trip;
+            trip.date = SafeInput::parse_date(parts[0]);
+            trip.stateNumber = parts[1];
+            trip.driverName = parts[2];
+            trip.distance = SafeInput::parse_double(parts[3]);
+            trips.push_back(trip);
+        }
+        catch (const Exc_input& error)
+        {
+            throw Exc_file(FileFormat,
+                ("Bad field in trip record: " + error.getMsg()).c_str(),
+                "line " + to_string(lineNo));
+        }
+    }
+
+    park.clear_trips();
+    for (const Trip& trip : trips)
+        park.add_trip(trip);
+
+    cout << "Loaded " << trips.size() << " trip(s) from " << path << "\n";
+}
+
+bool FileStore::trips_file_exists(const string& dataPath)
+{
+    ifstream test(dataPath, ios::binary);
+    return test.good();
 }

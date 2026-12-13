@@ -4,6 +4,7 @@
 #include "Container.h"
 #include "Iterator.h"
 #include "Algorithm.h"
+#include "Record.h"
 
 #include <deque>
 #include <functional>
@@ -59,6 +60,7 @@ private:
     Container<CarItem> tree;                          // own BST (lab 7)
     std::map<std::string, std::string> vinIndex;      // STL: VIN -> state number
     std::deque<UndoAction> undoLog;                   // STL: undo of last actions
+    std::vector<Trip> tripLog;                        // minimal trip information
 
     void add_internal(const CarItem& item);           // without undo record
     bool remove_internal(const std::string& key);     // without undo record
@@ -109,6 +111,11 @@ public:
     bool is_empty() const;
     bool is_sorted_by_key() const;
     int vin_index_size() const;
+
+    // minimal trip log (coursework: information about the trips)
+    void add_trip(const Trip& trip);
+    void clear_trips();
+    const std::vector<Trip>& trip_list() const;
 
     void clear();
     Container<CarItem>& container();

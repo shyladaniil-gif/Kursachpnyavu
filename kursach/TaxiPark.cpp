@@ -102,6 +102,9 @@ const char* TaxiPark::edit(const string& key, int field,
 
     TaxiCar* car = item->get();
 
+    if (field == 6 && car->type_code() == TYPE_ELECTRIC)
+        return "An electric taxi always runs on electricity - the fuel type cannot be changed.";
+
     if (field == 8)
     {
         auto it = vinIndex.find(strValue);
@@ -132,6 +135,9 @@ const char* TaxiPark::edit(const string& key, int field,
     case 10: car->setStatus(static_cast<int>(numValue)); break;
     case 11: car->setTariff(numValue); break;
     case 12: car->setExtra(numValue); break;
+    case 13: car->setDriverName(strValue); break;
+    case 14: car->setDriverLicense(strValue); break;
+    case 15: car->setDriverExperience(static_cast<int>(numValue)); break;
     default: return "Unknown field number.";
     }
 
@@ -344,6 +350,23 @@ bool TaxiPark::is_sorted_by_key() const
 int TaxiPark::vin_index_size() const
 {
     return static_cast<int>(vinIndex.size());
+}
+
+// ---------- trip log ----------
+
+void TaxiPark::add_trip(const Trip& trip)
+{
+    tripLog.push_back(trip);
+}
+
+void TaxiPark::clear_trips()
+{
+    tripLog.clear();
+}
+
+const std::vector<Trip>& TaxiPark::trip_list() const
+{
+    return tripLog;
 }
 
 void TaxiPark::clear()
