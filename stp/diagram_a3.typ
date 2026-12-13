@@ -1,0 +1,132 @@
+// Компактная диаграмма классов (формат А3) — пересобрана из diagram.typ.
+// Состав классов, полей и методов — по diagram.typ; сигнатуры сокращены
+// до имён методов, перегрузки объединены, геттеры/сеттеры свёрнуты.
+
+#let _row(body, align-to: left) = block(width: 100%, height: 7.90pt, inset: 0pt, clip: false, align(align-to + horizon, body))
+#let _badge(l) = box(baseline: 18%, circle(radius: 2.4pt, fill: rgb("#add1b2"), stroke: 0.4pt + black, align(center + horizon, text(size: 3.6pt, weight: "bold", l))))
+#let _class(x, y, cw, ch, stereo, is-abstract, name, attrs, methods, letter: none) = place(dx: x, dy: y, block(
+  width: cw, height: ch, stroke: 0.35pt + black, fill: white, clip: true, inset: 0.4pt,
+  stack(
+    block(width: 100%, fill: white, inset: (y: 1.2pt), spacing: 0pt, {
+      if stereo != none { _row(align-to: center, text(size: 4.80pt, stereo)) }
+      _row(align-to: center, {
+        if letter != none { _badge(letter); h(0.25em) }
+        text(size: 6.00pt, weight: "bold", style: if is-abstract { "italic" } else { "normal" }, name)
+      })
+    }),
+    block(width: 100%, height: 0.4pt, fill: black),
+    block(width: 100%, inset: (y: 1.2pt), spacing: 0pt, {
+      if attrs.len() == 0 { _row[] } else { for t in attrs { _row(t) } }
+    }),
+    block(width: 100%, height: 0.4pt, fill: black),
+    block(width: 100%, inset: (y: 1.2pt), spacing: 0pt, {
+      if methods.len() == 0 { _row[] } else { for t in methods { _row(t) } }
+    }),
+  ),
+))
+#let _zone(x, y, w, h, caption) = place(dx: x, dy: y, block(width: w, height: h, stroke: (paint: rgb("#8a8a8a"), thickness: 0.5pt, dash: (3pt, 2pt)), fill: none, radius: 1pt, place(dx: 5pt, dy: 1.5pt, block(fill: white, inset: (x: 2pt), text(size: 6.8pt, weight: "bold", fill: rgb("#222222"), caption)))))
+#let _edge(dash, ..pts) = { let p = pts.pos()
+  for i in range(p.len() - 1) { place(line(start: p.at(i), end: p.at(i + 1), stroke: (paint: black, thickness: 0.35pt, dash: dash))) } }
+#let _head(filled, ..pts) = place(polygon(fill: if filled { black } else { white }, stroke: 0.35pt + black, ..pts))
+#let _open(a, tip, b) = { _edge(none, a, tip); _edge(none, tip, b) }
+
+#let diagram() = box(width: 1112.14pt, height: 605.40pt, {
+  set text(font: ("Liberation Serif",), size: 6.30pt, lang: "ru")
+  set block(spacing: 0pt)
+  _zone(0.00pt, 0.00pt, 283.09pt, 576.00pt, "Иерархия транспортных средств")
+  _zone(296.09pt, 0.00pt, 217.96pt, 536.50pt, "Контейнер на двоичном дереве поиска")
+  _zone(527.05pt, 0.00pt, 219.81pt, 484.50pt, "Логика таксопарка")
+  _zone(759.86pt, 0.00pt, 352.28pt, 389.70pt, "Файловый ввод-вывод")
+  _zone(759.86pt, 398.70pt, 175.17pt, 184.30pt, "Исключения")
+  _zone(527.05pt, 493.50pt, 212.04pt, 111.90pt, "Служебные структуры")
+  _class(356.21pt, 420.90pt, 97.71pt, 115.60pt, none, false, "Algorithm", (), ("+ for_each() {static}", "+ find() {static}", "+ find_if() {static}", "+ count() {static}", "+ count_if() {static}", "+ filter() {static}", "+ min_element() {static}", "+ max_element() {static}", "+ is_sorted() {static}", "+ all_of() {static}", "+ any_of() {static}", "+ none_of() {static}"))
+  _class(89.79pt, 135.20pt, 103.51pt, 99.80pt, none, false, "Car", ("# model: std::string", "# fuelType: int", "# fuelConsumption: double"), ("+ get/set полей", "+ Car()", "+ ~Car()", "+ forced_fuel_type()", "+ type_name()", "+ input()", "+ print_full()", "+ fuel_name() {static}"))
+  _class(380.10pt, 337.30pt, 128.95pt, 76.10pt, none, false, "CarItem", ("- key: std::string", "- object: std::shared_ptr<TaxiCar>"), ("+ get/set полей", "+ CarItem()", "+ get()", "+ operator<()", "+ operator>()", "+ operator==()"))
+  _class(361.50pt, 20.00pt, 87.14pt, 202.50pt, none, false, "Container", ("- root: Node*", "- count: int"), ("+ get/set полей", "- copy_node()", "- clear_node()", "- insert_node()", "- remove_node()", "- find_node()", "- print_in_order()", "- print_sideways()", "+ min_node() {static}", "+ max_node() {static}", "+ Container()", "+ ~Container()", "+ operator=()", "+ add()", "+ remove()", "+ find()", "+ print()", "+ clear()", "+ size()", "+ is_empty()", "+ begin()", "+ end()"))
+  _class(301.09pt, 337.30pt, 70.01pt, 76.10pt, "«struct»", false, "Container::Node", ("+ data: T", "+ right: Node*", "+ left: Node*", "+ parent: Node*"), ("+ get/set полей", "+ Node()", "+ ~Node()"))
+  _class(548.51pt, 416.30pt, 65.59pt, 68.20pt, "«struct»", false, "Date", ("+ day: int", "+ month: int", "+ year: int"), ("+ get/set полей", "+ operator==()", "+ operator!=()"))
+  _class(181.38pt, 460.40pt, 96.71pt, 115.60pt, none, false, "ElectricTaxi", ("- batteryCapacity: double",), ("+ get/set полей", "+ ElectricTaxi()", "+ ~ElectricTaxi()", "+ extra_name()", "+ type_name()", "+ type_code()", "+ clone()", "+ forced_fuel_type()", "+ has_eco_discount()", "+ cost_per_km()", "+ input()", "+ print_full()"))
+  _class(764.86pt, 486.50pt, 72.22pt, 44.50pt, none, false, "Exc_container", ("- info: int",), ("+ get/set полей", "+ Exc_container()", "+ print()"))
+  _class(846.08pt, 486.50pt, 83.95pt, 44.50pt, none, false, "Exc_file", ("- filename: std::string",), ("+ get/set полей", "+ Exc_file()", "+ print()"))
+  _class(767.55pt, 538.50pt, 93.69pt, 44.50pt, none, false, "Exc_input", ("- input_value: std::string",), ("+ get/set полей", "+ Exc_input()", "+ print()"))
+  _class(870.24pt, 538.50pt, 57.10pt, 28.70pt, none, false, "Exc_undo", (), ("+ Exc_undo()",))
+  _class(764.86pt, 127.30pt, 78.49pt, 60.30pt, "«struct»", false, "FileHeader", ("+ magic: char[8]", "+ version: int32_t", "+ count: int32_t", "+ freeHead: int64_t"), ("+ get/set полей",))
+  _class(880.07pt, 20.00pt, 111.86pt, 99.80pt, none, false, "FileStore", (), ("+ save_binary() {static}", "+ load_binary() {static}", "+ save_text() {static}", "+ load_text() {static}", "+ save_trips_binary() {static}", "+ load_trips_binary() {static}", "+ save_trips_text() {static}", "+ load_trips_text() {static}", "+ data_file_exists() {static}", "+ trips_file_exists() {static}"))
+  _class(929.89pt, 127.30pt, 96.43pt, 44.50pt, "«struct»", false, "IndexEntry", ("+ stateNumber: char[16]", "+ offset: int64_t"), ("+ get/set полей",))
+  _class(852.35pt, 127.30pt, 68.53pt, 44.50pt, "«struct»", false, "IndexHeader", ("+ magic: char[8]", "+ count: int32_t"), ("+ get/set полей",))
+  _class(371.61pt, 230.00pt, 66.91pt, 99.80pt, none, false, "Iterator", ("- current: Node*", "- root: Node*"), ("+ get/set полей", "- Iterator()", "+ Iterator()", "+ operator*()", "+ operator->()", "+ operator++()", "+ operator--()", "+ operator==()", "+ operator!=()"))
+  _class(100.79pt, 460.40pt, 71.59pt, 91.90pt, none, false, "MinivanTaxi", ("- seats: int",), ("+ get/set полей", "+ MinivanTaxi()", "+ ~MinivanTaxi()", "+ extra_name()", "+ type_name()", "+ type_code()", "+ clone()", "+ input()", "+ print_full()"))
+  _class(810.38pt, 418.70pt, 74.12pt, 60.30pt, none, false, "MyException", ("# code: int", "# msg: std::string"), ("+ get/set полей", "+ MyException()", "+ ~MyException()", "+ print()"))
+  _class(830.76pt, 195.10pt, 105.06pt, 194.60pt, "«struct»", false, "RawRecord", ("+ inUse: int32_t", "+ nextFree: int64_t", "+ typeCode: int32_t", "+ stateNumber: char[16]", "+ vin: char[24]", "+ brand: char[32]", "+ model: char[32]", "+ color: char[24]", "+ year: int32_t", "+ mileage: double", "+ fuelType: int32_t", "+ fuelConsumption: double", "+ insDay: int32_t", "+ insMonth: int32_t", "+ insYear: int32_t", "+ status: int32_t", "+ tariff: double", "+ extra1: double", "+ driverName: char[40]", "+ driverLicense: char[20]", "+ driverExperience: int32_t"), ("+ get/set полей",))
+  _class(944.82pt, 195.10pt, 96.43pt, 76.10pt, "«struct»", false, "RawTrip", ("+ day: int32_t", "+ month: int32_t", "+ year: int32_t", "+ stateNumber: char[16]", "+ driverName: char[40]", "+ distance: double"), ("+ get/set полей",))
+  _class(5.00pt, 460.40pt, 86.79pt, 91.90pt, none, false, "SedanTaxi", ("- trunkVolume: double",), ("+ get/set полей", "+ SedanTaxi()", "+ ~SedanTaxi()", "+ extra_name()", "+ type_name()", "+ type_code()", "+ clone()", "+ input()", "+ print_full()"))
+  _class(85.28pt, 242.50pt, 112.53pt, 210.40pt, none, true, "TaxiCar", ("# stateNumber: std::string", "# vin: std::string", "# insuranceEnd: Date", "# status: int", "# tariff: double", "# driverName: std::string", "# driverLicense: std::string", "# driverExperience: int"), ("+ get/set полей", "+ TaxiCar()", "+ ~TaxiCar()", "+ extra_name()", "+ cost_per_km()", "+ type_code()", "+ clone() {abstract}", "+ input()", "+ print_full()", "+ print_row()", "+ to_record()", "+ to_text()", "+ status_name() {static}", "+ print_row_header() {static}", "+ from_record() {static}", "+ from_text() {static}", "+ create() {static}"))
+  _class(555.88pt, 20.00pt, 162.15pt, 281.50pt, none, false, "TaxiPark", ("- tree: Container<CarItem>", "- vinIndex: std::map<std::string, std::string>", "- undoLog: std::deque<UndoAction>", "- tripLog: std::vector<Trip>"), ("+ get/set полей", "- add_internal()", "- remove_internal()", "- record_undo()", "+ TaxiPark()", "+ ~TaxiPark()", "+ add()", "+ remove()", "+ edit()", "+ undo_last()", "+ undo_depth()", "+ find()", "+ find_by_vin()", "+ find_by_status()", "+ find_by_brand()", "+ sorted()", "+ filter()", "+ statistics()", "+ insurance_expiring()", "+ status_counts()", "+ apply_eco_discount()", "+ size()", "+ is_empty()", "+ is_sorted_by_key()", "+ vin_index_size()", "+ add_trip()", "+ clear_trips()", "+ trip_list()", "+ clear()", "+ container()"))
+  _class(532.05pt, 309.00pt, 111.56pt, 99.80pt, "«struct»", false, "TaxiPark::Stats", ("+ count: int", "+ totalMileage: double", "+ avgMileage: double", "+ minMileage: double", "+ maxMileage: double", "+ minMileageKey: std::string", "+ maxMileageKey: std::string", "+ avgConsumption: double", "+ avgCostPerKm: double"), ("+ get/set полей",))
+  _class(652.61pt, 309.00pt, 89.25pt, 52.40pt, "«struct»", false, "TaxiPark::UndoAction", ("+ kind: Kind", "+ key: std::string", "+ saved: CarItem"), ("+ get/set полей",))
+  _class(623.10pt, 416.30pt, 102.29pt, 60.30pt, "«struct»", false, "Trip", ("+ date: Date", "+ stateNumber: std::string", "+ driverName: std::string", "+ distance: double"), ("+ get/set полей",))
+  _class(1035.32pt, 127.30pt, 71.83pt, 52.40pt, "«struct»", false, "TripHeader", ("+ magic: char[8]", "+ version: int32_t", "+ count: int32_t"), ("+ get/set полей",))
+  _class(100.06pt, 20.00pt, 82.97pt, 107.70pt, none, false, "Vehicle", ("# brand: std::string", "# color: std::string", "# year: int", "# mileage: double"), ("+ get/set полей", "+ Vehicle()", "+ ~Vehicle()", "+ type_name()", "+ cost_per_km()", "+ has_eco_discount()", "+ input()", "+ print_full()"))
+  _class(532.05pt, 513.50pt, 104.67pt, 91.90pt, "«struct»", false, "Accumulator", ("+ sumMileage: double", "+ sumConsumption: double", "+ sumCost: double", "+ minMileage: double", "+ maxMileage: double", "+ minKey: string", "+ maxKey: string", "+ first: bool"), ("+ get/set полей",))
+  _class(645.72pt, 513.50pt, 88.37pt, 36.60pt, "«struct»", false, "std::formatter<Date>", (), ("+ format()",))
+  _edge(none, (133.26pt, 135.20pt), (133.26pt, 131.45pt), (134.91pt, 131.45pt), (134.91pt, 127.70pt))
+  _head(false, (134.91pt, 127.70pt), (136.91pt, 131.70pt), (132.91pt, 131.70pt))
+  _edge(none, (141.54pt, 242.50pt), (141.54pt, 238.75pt), (141.54pt, 238.75pt), (141.54pt, 235.00pt))
+  _head(false, (141.54pt, 235.00pt), (143.54pt, 239.00pt), (139.54pt, 239.00pt))
+  _edge(none, (105.53pt, 452.90pt), (105.53pt, 455.90pt), (48.39pt, 455.90pt), (48.39pt, 460.40pt))
+  _head(false, (48.39pt, 460.40pt), (46.39pt, 456.40pt), (50.39pt, 456.40pt))
+  _edge(none, (141.54pt, 452.90pt), (141.54pt, 459.40pt), (136.58pt, 459.40pt), (136.58pt, 460.40pt))
+  _head(false, (136.58pt, 460.40pt), (134.58pt, 456.40pt), (138.58pt, 456.40pt))
+  _edge(none, (177.55pt, 452.90pt), (177.55pt, 462.90pt), (229.73pt, 462.90pt), (229.73pt, 460.40pt))
+  _head(false, (229.73pt, 460.40pt), (231.73pt, 464.40pt), (227.73pt, 464.40pt))
+  _edge(none, (380.10pt, 360.13pt), (288.95pt, 360.13pt), (288.95pt, 358.22pt), (197.81pt, 358.22pt))
+  _head(true, (380.10pt, 360.13pt), (383.10pt, 361.63pt), (386.10pt, 360.13pt), (383.10pt, 358.63pt))
+  _edge(none, (197.81pt, 347.70pt), (581.31pt, 347.70pt), (581.31pt, 416.30pt))
+  _head(true, (197.81pt, 347.70pt), (194.81pt, 346.20pt), (191.81pt, 347.70pt), (194.81pt, 349.20pt))
+  _edge(none, (725.39pt, 446.45pt), (636.95pt, 446.45pt), (636.95pt, 450.40pt), (548.51pt, 450.40pt))
+  _head(true, (725.39pt, 446.45pt), (728.39pt, 447.95pt), (731.39pt, 446.45pt), (728.39pt, 444.95pt))
+  _edge(none, (400.71pt, 20.00pt), (400.71pt, 174.90pt), (401.72pt, 174.90pt), (401.72pt, 329.80pt))
+  _head(true, (400.71pt, 20.00pt), (402.21pt, 17.00pt), (400.71pt, 14.00pt), (399.21pt, 17.00pt))
+  _edge(none, (418.14pt, 222.50pt), (418.14pt, 279.90pt), (336.09pt, 279.90pt), (336.09pt, 337.30pt))
+  _head(true, (418.14pt, 222.50pt), (419.64pt, 219.50pt), (418.14pt, 216.50pt), (416.64pt, 219.50pt))
+  _edge((2.4pt, 1.4pt), (378.92pt, 222.50pt), (378.92pt, 321.70pt), (405.07pt, 321.70pt), (405.07pt, 420.90pt))
+  _open((403.57pt, 417.70pt), (405.07pt, 420.90pt), (406.57pt, 417.70pt))
+  _edge((2.4pt, 1.4pt), (361.50pt, 192.12pt), (351.50pt, 192.12pt), (351.50pt, 375.35pt), (380.10pt, 375.35pt))
+  _open((376.90pt, 376.85pt), (380.10pt, 375.35pt), (376.90pt, 373.85pt))
+  _edge(none, (601.28pt, 301.50pt), (601.28pt, 305.25pt), (587.83pt, 305.25pt), (587.83pt, 309.00pt))
+  _head(true, (601.28pt, 301.50pt), (602.78pt, 298.50pt), (601.28pt, 295.50pt), (599.78pt, 298.50pt))
+  _edge(none, (672.63pt, 301.50pt), (672.63pt, 305.25pt), (697.24pt, 305.25pt), (697.24pt, 309.00pt))
+  _head(true, (672.63pt, 301.50pt), (674.13pt, 298.50pt), (672.63pt, 295.50pt), (671.13pt, 298.50pt))
+  _edge(none, (555.88pt, 104.45pt), (543.88pt, 104.45pt), (543.88pt, 141.50pt), (448.64pt, 141.50pt))
+  _head(true, (555.88pt, 104.45pt), (558.88pt, 105.95pt), (561.88pt, 104.45pt), (558.88pt, 102.95pt))
+  _edge(none, (555.88pt, 194.53pt), (533.88pt, 194.53pt), (533.88pt, 446.45pt), (725.39pt, 446.45pt))
+  _head(true, (555.88pt, 194.53pt), (558.88pt, 196.03pt), (561.88pt, 194.53pt), (558.88pt, 193.03pt))
+  _edge((2.4pt, 1.4pt), (718.03pt, 62.23pt), (799.05pt, 62.23pt), (799.05pt, 59.92pt), (880.07pt, 59.92pt))
+  _open((876.87pt, 61.42pt), (880.07pt, 59.92pt), (876.87pt, 58.42pt))
+  _edge((2.4pt, 1.4pt), (880.07pt, 94.85pt), (872.07pt, 94.85pt), (872.07pt, 217.05pt), (718.03pt, 217.05pt))
+  _open((721.23pt, 215.55pt), (718.03pt, 217.05pt), (721.23pt, 218.55pt))
+  _edge((2.4pt, 1.4pt), (902.44pt, 119.80pt), (902.44pt, 123.55pt), (804.11pt, 123.55pt), (804.11pt, 127.30pt))
+  _open((802.61pt, 124.10pt), (804.11pt, 127.30pt), (805.61pt, 124.10pt))
+  _edge((2.4pt, 1.4pt), (924.82pt, 119.80pt), (924.82pt, 123.55pt), (886.62pt, 123.55pt), (886.62pt, 127.30pt))
+  _open((885.12pt, 124.10pt), (886.62pt, 127.30pt), (888.12pt, 124.10pt))
+  _edge((2.4pt, 1.4pt), (947.19pt, 119.80pt), (947.19pt, 123.55pt), (978.10pt, 123.55pt), (978.10pt, 127.30pt))
+  _open((976.60pt, 124.10pt), (978.10pt, 127.30pt), (979.60pt, 124.10pt))
+  _edge((2.4pt, 1.4pt), (963.97pt, 119.80pt), (963.97pt, 128.80pt), (941.82pt, 128.80pt), (941.82pt, 292.40pt), (935.82pt, 292.40pt))
+  _open((939.02pt, 290.90pt), (935.82pt, 292.40pt), (939.02pt, 293.90pt))
+  _edge((2.4pt, 1.4pt), (978.51pt, 119.80pt), (978.51pt, 128.80pt), (1047.25pt, 128.80pt), (1047.25pt, 233.15pt), (1041.25pt, 233.15pt))
+  _open((1044.45pt, 231.65pt), (1041.25pt, 233.15pt), (1044.45pt, 234.65pt))
+  _edge((2.4pt, 1.4pt), (990.81pt, 119.80pt), (990.81pt, 128.80pt), (1113.14pt, 128.80pt), (1113.14pt, 153.50pt), (1107.14pt, 153.50pt))
+  _open((1110.34pt, 152.00pt), (1107.14pt, 153.50pt), (1110.34pt, 155.00pt))
+  _edge((2.4pt, 1.4pt), (701.81pt, 301.50pt), (701.81pt, 507.50pt), (552.98pt, 507.50pt), (552.98pt, 513.50pt))
+  _open((551.48pt, 510.30pt), (552.98pt, 513.50pt), (554.48pt, 510.30pt))
+  _edge((2.4pt, 1.4pt), (718.03pt, 273.35pt), (689.90pt, 273.35pt), (689.90pt, 513.50pt))
+  _open((688.40pt, 510.30pt), (689.90pt, 513.50pt), (691.40pt, 510.30pt))
+  _edge(none, (832.62pt, 479.00pt), (832.62pt, 482.75pt), (800.97pt, 482.75pt), (800.97pt, 486.50pt))
+  _head(false, (800.97pt, 486.50pt), (798.97pt, 482.50pt), (802.97pt, 482.50pt))
+  _edge(none, (862.27pt, 479.00pt), (862.27pt, 482.75pt), (888.05pt, 482.75pt), (888.05pt, 486.50pt))
+  _head(false, (888.05pt, 486.50pt), (886.05pt, 482.50pt), (890.05pt, 482.50pt))
+  _edge(none, (800.97pt, 531.00pt), (800.97pt, 534.75pt), (814.39pt, 534.75pt), (814.39pt, 538.50pt))
+  _head(false, (814.39pt, 538.50pt), (812.39pt, 534.50pt), (816.39pt, 534.50pt))
+  _edge(none, (888.05pt, 531.00pt), (888.05pt, 534.75pt), (898.79pt, 534.75pt), (898.79pt, 538.50pt))
+  _head(false, (898.79pt, 538.50pt), (896.79pt, 534.50pt), (900.79pt, 534.50pt))
+})

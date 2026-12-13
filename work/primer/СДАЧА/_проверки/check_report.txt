@@ -1,0 +1,7 @@
+relationships: 55 same set as the model
+min gap between blocks, mm: 9.8
+min clearance line - foreign block, mm: 6.0
+crossings: 8  collinear overlaps: 0  min spacing of parallel lines, mm: 4.0
+end markers on blocks: 43  diamonds: 15
+fill by blocks: 45 % of the field
+PROBLEMS: 0
