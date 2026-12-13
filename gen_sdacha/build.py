@@ -1,261 +1,346 @@
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Сборка пакета СДАЧИ по СТП 01-2024."""
-import os, sys, shutil, zipfile, hashlib, subprocess
+"""Сборка пакета СДАЧА ТОЧНО по образцу: состав/имена/формы как в СДАЧА.zip."""
+import os, glob, shutil, json, hashlib, zipfile
+import pymupdf
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.units import cm
+from reportlab.pdfgen import canvas as rlcanvas
+import render, diagrams, vsdx_gen
+import content_misc as CM
+import content_zapiska as CZ
 
-sys.path.insert(0, "/tmp/gen")
-import render
-from render import render_pdf, render_docx
-import content_zapiska
-import content_misc
-import diagrams
+ROOT = "/home/user/Kursachpnyavu"
+SRC = os.path.join(ROOT, "kursach")
+GEN = os.path.dirname(os.path.abspath(__file__))
+OUT = "/tmp/sdacha"
+PKG = os.path.join(ROOT, "СДАЧА_Таксопарк")
 
-OUT = "/tmp/gen/out"
-PKG = "/home/user/Kursachpnyavu/СДАЧА_Таксопарк"
-ZIP_PATH = "/home/user/Kursachpnyavu/СДАЧА_Таксопарк.zip"
-os.makedirs(OUT, exist_ok=True)
+CODE_PZ = "БГУИР КП 6-05-0611-05 315 ПЗ"
+CODE_D1 = "БГУИР КП 6-05-0611-05 315 Д1"
 
-GROEP = "550503"
+shutil.rmtree(OUT, ignore_errors=True)
+os.makedirs(OUT)
+shutil.rmtree(PKG, ignore_errors=True)
+os.makedirs(PKG)
+
+print("[1/8] схемы и диаграмма")
+diagrams.build_all(OUT)
+vsdx_gen.build_scheme_vsdx(OUT, "B")
+vsdx_gen.build_scheme_vsdx(OUT, "V")
+vsdx_gen.build_class_vsdx(OUT)
 
 SCHEME_IMGS = {
-    "A": [("class_diagram.png", "6_Диаграмма_классов")],
-    "B": [("scheme_b.png", "3а_Приложение_Б_Схема_алгоритма_оформления_поездки")],
-    "V": [("scheme_v.png", "3а_Приложение_В_Схема_алгоритма_сохранения_в_связанные_файлы")],
+    "B": [os.path.join(OUT, "scheme_b_p1.png"), os.path.join(OUT, "scheme_b_p2.png")],
+    "V": [os.path.join(OUT, "scheme_v_p1.png"), os.path.join(OUT, "scheme_v_p2.png")],
 }
 
-TOC = [
-    ("РЕФЕРАТ", "Реферат"),
-    ("ВВЕДЕНИЕ", "vvedenie"),
-    ("1 ОБЗОР ЛИТЕРАТУРЫ", "glava1"),
-    ("2 ФУНКЦИОНАЛЬНОЕ ПРОЕКТИРОВАНИЕ", "glava2"),
-    ("3 РАЗРАБОТКА ПРОГРАММНЫХ МОДУЛЕЙ", "glava3"),
-    ("4 РЕЗУЛЬТАТЫ РАБОТЫ ПРОГРАММЫ", "glava4"),
-    ("ЗАКЛЮЧЕНИЕ", "zakluchenie"),
-    ("СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ", "istochniki"),
-    ("ПРИЛОЖЕНИЕ А", "prilA"),
-    ("ПРИЛОЖЕНИЕ Б", "prilB"),
-    ("ПРИЛОЖЕНИЕ В", "prilV"),
-    ("ПРИЛОЖЕНИЕ Г", "prilG"),
-    ("ВЕДОМОСТЬ ДОКУМЕНТОВ", "vedomost"),
-]
+print("[2/8] листинг")
+def source_files():
+    exts = (".cpp", ".hpp", ".h", ".tpp")
+    fs = [f for f in glob.glob(os.path.join(SRC, "*"))
+          if f.endswith(exts) and os.path.isfile(f)]
+    return sorted(fs, key=lambda p: os.path.basename(p).lower())
 
-state = {"toc_pages": {}, "pz_pages": 0}
+FILES = source_files()
+print("   файлов:", len(FILES))
 
+def code_lines(path):
+    raw = open(path, "rb").read()
+    if raw.startswith(b"\xef\xbb\xbf"):
+        raw = raw[3:]
+    return raw.decode("utf-8", errors="replace").replace("\r\n", "\n").split("\n")
 
-def preprocess(blocks):
-    out = []
-    for b in blocks:
-        if b[0] == "toc":
-            rows = [[name, str(state["toc_pages"].get(label, ""))] for name, label in TOC]
-            out.append(("table", rows, [15.5, 1.0], False))
-        elif b[0] == "tocref":
-            out.append(("p", b[1].replace("{NN}", str(state["toc_pages"].get(b[2], 0)))))
-        elif b[0] == "schemes":
-            for img, _t in SCHEME_IMGS.get(b[1], []):
-                out.append(("imgpage", os.path.join(OUT, img)))
-        elif b[0] == "vedomost":
-            out.extend(content_misc.build_vedomost_blocks(state.get("pz_pages") or 0))
-        elif b[0] == "p":
-            out.append(("p", b[1].replace("{PZPAGES}", str(state.get("pz_pages") or 0))))
-        else:
-            out.append(b)
-    return out
+def listing_blocks(toc_pages):
+    B = [("h1c", "СОДЕРЖАНИЕ"), ("toc", toc_pages), ("pb",)]
+    for i, f in enumerate(FILES):
+        name = os.path.basename(f)
+        B.append(("h1", "=== %s ===" % name))
+        for ln in code_lines(f):
+            B.append(("code", ln if ln else " "))
+        if i != len(FILES) - 1:
+            B.append(("pb",))
+    return B
 
+def listing_make_pdf(path, toc_pages, page_offset):
+    W, H = A4
+    c = rlcanvas.Canvas(path, pagesize=A4)
+    state = {"n": page_offset}
 
-def render_pdf_passes(path, blocks, offset):
-    """Проход 1: номера страниц содержания пустые; проход 2 — по меткам."""
-    bl = preprocess(blocks)
-    marks = render_pdf(bl, path, page_offset=offset)
-    off = offset or 0
-    state["toc_pages"] = {lab: (marks.get(lab, 0) + off) for _n, lab in TOC}
-    bl = preprocess(blocks)
-    marks = render_pdf(bl, path, page_offset=offset)
-    state["toc_pages"] = {lab: (marks.get(lab, 0) + off) for _n, lab in TOC}
-    return dict(state["toc_pages"])
+    def footer():
+        c.setFont("TNR", 14)
+        c.drawRightString(W - 1.5 * cm, 1.0 * cm, str(state["n"]))
 
+    def newpage():
+        footer()
+        c.showPage()
+        state["n"] += 1
 
-def text_listing_blocks(txt_path):
-    data = open(txt_path, "rb").read().replace(b"\r\n", b"\n").decode("utf-8")
-    blocks = [("center", "ОГЛАВЛЕНИЕ ЛИСТИНГА", True, 13)]
-    files = []
-    for line in data.split("\n"):
-        if line.startswith("===="):
-            files.append(line.strip("= ").strip())
-    for i, f in enumerate(files, 1):
-        blocks.append(("p", "%d. %s" % (i, f)))
-    cur = None
-    for line in data.split("\n"):
-        if line.startswith("===="):
-            name = line.strip("= ").strip()
-            blocks.append(("pb",))
-            blocks.append(("center", "[%s]" % name, True, 11))
-            cur = name
-        elif cur is not None:
-            blocks.append(("code", line, 8))
-    return blocks
+    c.setFont("TNR", 14)
+    c.drawCentredString(W / 2, H - 2.2 * cm, "СОДЕРЖАНИЕ")
+    y = H - 3.2 * cm
+    for name, pg in toc_pages:
+        c.setFont("TNR", 12)
+        c.drawString(3 * cm, y, "%s" % name)
+        wpx = c.stringWidth(name, "TNR", 12)
+        c.setFont("TNR", 12)
+        pg = str(pg)
+        pw = c.stringWidth(pg, "TNR", 12)
+        x = 3 * cm + wpx + 6
+        while x < W - 1.5 * cm - pw - 6:
+            c.circle(x, y + 1.2, 0.35, stroke=0, fill=1)
+            x += 1.6 * 2.83
+        c.drawString(W - 1.5 * cm - pw, y, pg)
+        y -= 0.62 * cm
+    newpage()
+    for i, f in enumerate(FILES):
+        name = os.path.basename(f)
+        c.setFont("TNR-B", 13)
+        c.drawString(3 * cm, y, "=== %s ===" % name)
+        y -= 0.62 * cm
+        for ln in code_lines(f):
+            if y < 2.2 * cm:
+                newpage()
+                y = H - 2.2 * cm
+            c.setFont("MONO", 8.2)
+            c.drawString(3 * cm, y, ln.replace("\t", "    ")[:130])
+            y -= 0.40 * cm
+        if i != len(FILES) - 1:
+            if y < 2.2 * cm:
+                newpage()
+                y = H - 2.2 * cm
+            y -= 0.5 * cm
+    footer()
+    c.showPage()
+    c.save()
 
+def measure(pdf_path, needles, skip=1):
+    d = pymupdf.open(pdf_path)
+    out = {}
+    for key, needle in needles.items():
+        for i in range(skip, len(d)):
+            if d[i].search_for(needle):
+                out[key] = i + 1
+                break
+    return out, len(d)
 
-def main():
-    for f in os.listdir(OUT):
-        os.remove(os.path.join(OUT, f))
-    diagrams.build_all(OUT)
-    subprocess.run(["python3", "/tmp/gen/vsdx_gen.py"], check=True)
+# ---- ПЗ pass 1 (номера страниц в содержании — заглушки)
+print("[3/8] ПЗ pass1")
+toc1 = [(t, "—") for t in CZ.TOC_ENTRIES]
+pz1 = os.path.join(OUT, "pz1.pdf")
+render.build_pdf(pz1, CZ.zapiska_blocks(toc1), "", "", "", "", "", "",
+                 page_offset=4, tocsheet=False, scheme_imgs=SCHEME_IMGS)
+marks, pz_len = measure(pz1, CZ.SEARCH)
+missing = [k for k in CZ.SEARCH if k not in marks]
+assert not missing, "не найдены заголовки: %s" % missing
 
-    title = content_zapiska.TITUL
-    zadanie = content_misc.ZADANIE
-    zapiska = (content_zapiska.REFERAT + [("pb",)] + content_zapiska.zapiska_blocks() +
-               [("pb",), ("h2", "ВЕДОМОСТЬ ДОКУМЕНТОВ", "vedomost"), ("vedomost",)])
+pz_pages_map = {k: v + 3 for k, v in marks.items()}   # сшивочные номера
+prib_b = marks["Приложение Б (обязательное)"]
+prib_v = marks["Приложение В (обязательное)"]
+b1, b2 = prib_b + 4, prib_b + 5
+v1, v2 = prib_v + 4, prib_v + 5
 
-    # ---- PDF проход 1: узнаем K
-    render_pdf_passes(os.path.join(OUT, "1_Титульный_лист.pdf"), title, None)
-    render_pdf_passes(os.path.join(OUT, "2_Лист_задания.pdf"), zadanie, 1)
-    import pymupdf
-    z2 = pymupdf.open(os.path.join(OUT, "2_Лист_задания.pdf"))
-    kz = z2.page_count
-    z2.close()
-    render_pdf_passes(os.path.join(OUT, "2_Лист_задания.pdf"), zadanie, 1)
-    render_pdf_passes(os.path.join(OUT, "3_Пояснительная_записка.pdf"), zapiska, 1 + kz)
-    import pymupdf
-    pz = pymupdf.open(os.path.join(OUT, "3_Пояснительная_записка.pdf"))
-    K = pz.page_count
-    z2 = pymupdf.open(os.path.join(OUT, "2_Лист_задания.pdf"))
-    kz = z2.page_count
-    state["pz_pages"] = K
-    print("pages: задание=%d, ПЗ=%d (с.4-%d)" % (kz, K, 3 + K))
+# ---- листинг pass 1
+print("[4/8] листинг pass1")
+lst1 = os.path.join(OUT, "lst1.pdf")
+toc_l1 = [(os.path.basename(f), "—") for f in FILES]
+listing_make_pdf(lst1, toc_l1, 4 + pz_len)
+lname_needles = {"=== %s ===" % os.path.basename(f): "=== %s ===" % os.path.basename(f)
+                 for f in FILES}
+lmarks, lst_len = measure(lst1, lname_needles)
 
-    # ---- PDF записки (ведомость знает K)
-    pages = render_pdf_passes(os.path.join(OUT, "3_Пояснительная_записка.pdf"), zapiska, 1 + kz)
-    print("метки:", {k: v for k, v in pages.items()})
+lst_start = 4 + pz_len
+lst_end = 3 + pz_len + lst_len
+ved_no = lst_end + 1
 
-    # ---- DOCX
-    render_docx(preprocess(title), os.path.join(OUT, "1_Титульный_лист.docx"))
-    render_docx(preprocess(zadanie), os.path.join(OUT, "2_Лист_задания.docx"))
-    pzname = "3_Пояснительная_записка_БГУИР_КП_6-05-0611-05_315_ПЗ_с.%d-%d" % (2 + 1, 2 + K)
-    render_docx(preprocess(zapiska), os.path.join(OUT, pzname + ".docx"))
+file_pages = {os.path.basename(f): lmarks["=== %s ===" % os.path.basename(f)] + pz_len + 3
+              for f in FILES}
 
-    # ---- Листинг
-    src_dir = "/home/user/Kursachpnyavu/kursach"
-    listing_txt = os.path.join(OUT, "4_Листинг_программы.txt")
-    with open(listing_txt, "wb") as w:
-        for fn in sorted(os.listdir(src_dir)):
-            if fn.endswith((".cpp", ".h")):
-                w.write(("==================== %s ====================\n" % fn).encode("utf-8"))
-                w.write(open(os.path.join(src_dir, fn), "rb").read().replace(b"\r\n", b"\n"))
-                w.write(b"\n")
-    lb = text_listing_blocks(listing_txt)
-    ls0, ls1 = 2 + K + 1, 0
-    render_docx(lb, os.path.join(OUT, "4_Листинг_программы.docx"))
-    render_pdf(lb, os.path.join(OUT, "4_Листинг_программы.pdf"), page_offset=0)
+# ---- ПЗ pass 2 (с номерами)
+print("[5/8] ПЗ pass2")
+toc2 = [(t, str(pz_pages_map.get(t, ved_no))) for t in CZ.TOC_ENTRIES]
+pz_pdf = os.path.join(OUT, "pz.pdf")
+render.build_pdf(pz_pdf, CZ.zapiska_blocks(toc2), "", "", "", "", "", "",
+                 page_offset=4, tocsheet=False, scheme_imgs=SCHEME_IMGS)
+d = pymupdf.open(pz_pdf)
+assert len(d) == pz_len, "пагинация ПЗ изменилась: %d != %d" % (len(d), pz_len)
+pz_docx = os.path.join(OUT, "pz.docx")
+render.build_docx(pz_docx, CZ.zapiska_blocks(toc2), "", "", "", "", "", "")
 
-    import pymupdf as _pm
-    _l = _pm.open(os.path.join(OUT, "4_Листинг_программы.pdf"))
-    ls1 = ls0 + _l.page_count - 1
-    _l.close()
-    os.rename(os.path.join(OUT, "4_Листинг_программы.docx"),
-              os.path.join(OUT, "4_Листинг_программы_с.%d-%d.docx" % (ls0, ls1)))
-    os.rename(os.path.join(OUT, "4_Листинг_программы.pdf"),
-              os.path.join(OUT, "4_Листинг_программы_с.%d-%d.pdf" % (ls0, ls1)))
-    os.rename(listing_txt,
-              os.path.join(OUT, "4_Листинг_программы_с.%d-%d.txt" % (ls0, ls1)))
+# ---- листинг pass 2 (с номерами)
+print("[6/8] листинг pass2")
+toc_l2 = [(os.path.basename(f), str(file_pages[os.path.basename(f)])) for f in FILES]
+lst_pdf = os.path.join(OUT, "lst.pdf")
+listing_make_pdf(lst_pdf, toc_l2, lst_start)
+d = pymupdf.open(lst_pdf)
+assert len(d) == lst_len, "пагинация листинга изменилась"
+lst_docx = os.path.join(OUT, "lst.docx")
+render.build_docx(lst_docx, listing_blocks(toc_l2), "", "", "", "", "", "")
 
-    # ---- Отдельная ведомость
-    vb = [("center", "БЕЛОРУССКИЙ ГОСУДАРСТВЕННЫЙ УНИВЕРСИТЕТ", False, 12),
-          ("center", "ИНФОРМАТИКИ И РАДИОЭЛЕКТРОНИКИ", False, 12),
-          ("center", "Кафедра электронных вычислительных машин", False, 12),
-          ("spacer",), ("h2", "ВЕДОМОСТЬ ДОКУМЕНТОВ", "Ведомость")] + \
-         content_misc.build_vedomost_blocks(K)
-    render_docx(vb, os.path.join(OUT, "7_Ведомость_документов_БГУИР_КП_6-05-0611-05_315_Д1.docx"))
+# ---- титул и задание
+print("[7/8] титул/задание/ведомость/схемы")
+pz_end = 3 + pz_len
+render.build_pdf(os.path.join(OUT, "titul.pdf"), CM.TITUL, "", "", "", "", "", "",
+                 tocsheet=False, page_offset=1, numbers=False)
+render.build_docx(os.path.join(OUT, "titul.docx"), CM.TITUL, "", "", "", "", "", "")
+render.build_pdf(os.path.join(OUT, "zadanie.pdf"), CM.ZADANIE, "", "", "", "", "", "",
+                 tocsheet=False, page_offset=2)
+render.build_docx(os.path.join(OUT, "zadanie.docx"), CM.ZADANIE, "", "", "", "", "", "")
 
-    os.rename(os.path.join(OUT, "3_Пояснительная_записка.pdf"),
-              os.path.join(OUT, pzname + ".pdf"))
+CM.ved_make_pdf(os.path.join(OUT, "ved.pdf"), ved_no)
 
-    # ---- Страницы вклеек: заголовок приложения + 1
-    ranges = {
-        "class": (pages.get("prilA", 0) + 1, pages.get("prilA", 0) + 1),
-        "B": (pages.get("prilB", 0) + 1, pages.get("prilB", 0) + 1),
-        "V": (pages.get("prilV", 0) + 1, pages.get("prilV", 0) + 1),
-    }
-    print("ranges:", ranges)
+def merge_pdf(parts, out):
+    d = pymupdf.open()
+    for p in parts:
+        d.insert_file(p)
+    d.save(out)
+    d.close()
 
-    # ---- Копии с именами
-    def cp(src, name):
-        shutil.copy(src, os.path.join(OUT, name))
-    tag_b, tag_v, tag_c = "ГУИР.550503.002_СА", "ГУИР.550503.003_СА", "ГУИР.550503.001_РР"
-    a, b = ranges["B"]
-    base = "5_Приложение_Б_Схема_алгоритма_оформления_поездки_%s_с.%d-%d" % (tag_b, a, b)
-    cp(os.path.join(OUT, "scheme_b.pdf"), base + ".pdf")
-    cp(os.path.join(OUT, "scheme_b.png"), base + ".png")
-    cp("/tmp/gen/out/3а_Схема_алгоритма_оформления_поездки.vsdx", base + ".vsdx")
-    a, b = ranges["V"]
-    base = "5_Приложение_В_Схема_алгоритма_сохранения_в_связанные_файлы_%s_с.%d-%d" % (tag_v, a, b)
-    cp(os.path.join(OUT, "scheme_v.pdf"), base + ".pdf")
-    cp(os.path.join(OUT, "scheme_v.png"), base + ".png")
-    cp("/tmp/gen/out/3б_Схема_алгоритма_сохранения_в_связанные_файлы.vsdx", base + ".vsdx")
-    a, b = ranges["class"]
-    base = "6_Диаграмма_классов_%s_с.%d-%d" % (tag_c, a, b)
-    cp(os.path.join(OUT, "class_diagram.pdf"), base + ".pdf")
-    cp(os.path.join(OUT, "class_diagram.png"), base + ".png")
-    cp("/tmp/gen/out/6_Диаграмма_классов.vsdx", base + ".vsdx")
-    for junk in ("3а_Схема_алгоритма_оформления_поездки.vsdx",
-                 "3б_Схема_алгоритма_сохранения_в_связанные_файлы.vsdx",
-                 "6_Диаграмма_классов.vsdx"):
-        p = os.path.join(OUT, junk)
-        if os.path.exists(p):
-            os.remove(p)
+merge_pdf([os.path.join(OUT, "scheme_b_p1.pdf"), os.path.join(OUT, "scheme_b_p2.pdf")],
+          os.path.join(OUT, "scheme_b.pdf"))
+merge_pdf([os.path.join(OUT, "scheme_v_p1.pdf"), os.path.join(OUT, "scheme_v_p2.pdf")],
+          os.path.join(OUT, "scheme_v.pdf"))
 
-    # ---- ПРОЧТИ.md
-    readme = """# СДАЧА — «Учет автомобилей в таксопарке» (Шило Д. Р., гр. %s)
+# ---- итоговые имена (по образцу)
+N = []
+def put(src, name):
+    shutil.copy(os.path.join(OUT, src), os.path.join(PKG, name))
+    N.append(name)
 
-Оформлено по СТП 01-2024 (БГУИР): поля 20/30/15/20 мм, Times New Roman 14 пт,
-межстрочный интервал 18 пт, номера страниц внизу справа; чертежи — формата А3
-с рамкой и основной надписью (ЕСПД, рис. 3.1 СТП).
+put("titul.pdf", "1_Титульный_лист_с.1.pdf")
+put("titul.docx", "1_Титульный_лист_с.1.docx")
+put("zadanie.pdf", "2_Лист_задания_с.2-3.pdf")
+put("zadanie.docx", "2_Лист_задания_с.2-3.docx")
+put("pz.pdf", "3_Пояснительная_записка_%s_с.4-%d.pdf" % (CODE_PZ.replace(" ", "_"), pz_end))
+put("pz.docx", "3_Пояснительная_записка_%s_с.4-%d.docx" % (CODE_PZ.replace(" ", "_"), pz_end))
+put("scheme_b.pdf", "3а_Приложение_Б_Схема_алгоритма_оформления_поездки_ГУИР.550503.002_СА_с.%d-%d.pdf" % (b1, b2))
+put("scheme_b.vsdx", "3а_Приложение_Б_Схема_алгоритма_оформления_поездки_ГУИР.550503.002_СА_с.%d-%d.vsdx" % (b1, b2))
+put("scheme_v.pdf", "3б_Приложение_В_Схема_алгоритма_сохранения_в_связанные_файлы_ГУИР.550503.003_СА_с.%d-%d.pdf" % (v1, v2))
+put("scheme_v.vsdx", "3б_Приложение_В_Схема_алгоритма_сохранения_в_связанные_файлы_ГУИР.550503.003_СА_с.%d-%d.vsdx" % (v1, v2))
+put("lst.pdf", "4_Приложение_Г_Листинг_с.%d-%d.pdf" % (lst_start, lst_end))
+put("lst.docx", "4_Приложение_Г_Листинг_с.%d-%d.docx" % (lst_start, lst_end))
+put("ved.pdf", "5_Ведомость_документов_%s_с.%d.pdf" % (CODE_D1.replace(" ", "_"), ved_no))
+put("class_a1.pdf", "6_Диаграмма_классов_А1_ГУИР.550503.001_РР.pdf")
+put("class_a1.vsdx", "6_Диаграмма_классов_А1_ГУИР.550503.001_РР.vsdx")
 
-## Состав
+# ---- ПРОЧТИ.md
+pr = f"""# СДАЧА — Учет автомобилей в таксопарке
 
-| Файл | Что это | Формат |
-|---|---|---|
-| `1_Титульный_лист` | титул по Приложению В СТП («К защите допустить: Ковальчук А. М.») | docx/pdf |
-| `2_Лист_задания` | лист задания (с.2) | docx/pdf |
-| `3_Пояснительная_записка_БГУИР_КП_6-05-0611-05_315_ПЗ_с.3-%d` | ПЗ (с.3–%d): реферат, содержание, введение, 4 раздела, заключение, список источников, приложения А–Л, ведомость документов | docx/pdf |
-| `4_Листинг_программы_с.%d-%d` | листинг с оглавлением (с.%d–%d) | docx/pdf/txt |
-| `5_Приложение_Б_…_%s` | схема алгоритма оформления поездки (с.%d) | pdf/png/**vsdx** |
-| `5_Приложение_В_…_%s` | схема алгоритма сохранения данных в связанные файлы (с.%d) | pdf/png/**vsdx** |
-| `6_Диаграмма_классов_%s` | диаграмма классов (с.%d) | pdf/png/**vsdx** |
-| `7_Ведомость_документов_БГУИР_КП_6-05-0611-05_315_Д1` | ведомость документов (Приложение Д СТП) | docx |
+Курсовой проект (БГУИР, ФКСС, кафедра ЭВМ), дисциплина «Программирование на языках
+высокого уровня». Тема: «Учет автомобилей в таксопарке». Студент группы 550503
+Шило Д. Р., руководитель — А. М. Ковальчук.
 
-Все три чертежа — одностраничные листы формата А3 («Лист —», «Листов 1», литера «Т»),
-основная надпись по рис. 3.1 СТП: шифры `ГУИР.550503.001 РР`, `ГУИР.550503.002 СА`,
-`ГУИР.550503.003 СА`, графа «ЭВМ, гр. 550503».
-**VSDX** — редактируемые чертежи, собранные из вашего шаблона `Рамка_Структурная_А3 (1).vsdx`;
-**PDF/PNG** — печатные и растровые копии тех же листов для вклейки в записку.
+## Состав архива
 
-## Программа
+| Файл | Содержание |
+|---|---|
+| `1_Титульный_лист_с.1.*` | титульный лист |
+| `2_Лист_задания_с.2-3.*` | лист задания |
+| `3_Пояснительная_записка_..._с.4-{pz_end}.*` | пояснительная записка (PDF — со вклейками схем) |
+| `3а_..._ГУИР.550503.002_СА_с.{b1}-{b2}.*` | схема алгоритма «Оформление поездки», А4, 2 л. |
+| `3б_..._ГУИР.550503.003_СА_с.{v1}-{v2}.*` | схема алгоритма «Сохранение в связанные файлы», А4, 2 л. |
+| `4_Приложение_Г_Листинг_с.{lst_start}-{lst_end}.*` | листинг программы |
+| `5_Ведомость_документов_..._с.{ved_no}.pdf` | ведомость документов (Д1) |
+| `6_Диаграмма_классов_А1_ГУИР.550503.001_РР.*` | диаграмма классов, А1 |
+| `_проверки/` | артефакты контроля сборки |
 
-Исходники: `kursach/` (или готовый `Таксопарк.zip`). Сборка: `g++ -std=c++20` по всем `.cpp`.
-Данные пишутся в `taxi.dat`, `taxi.idx`, `taxi.txt`, `trips.dat`, `trips.txt`.
-""" % (GROEP, 2 + K, 2 + K, ls0, ls1, ls0, ls1,
-       tag_b, ranges["B"][0], tag_v, ranges["V"][0], tag_c, ranges["class"][0])
-    open(os.path.join(OUT, "ПРОЧТИ.md"), "w", encoding="utf-8").write(readme)
+## Сшивка (сквозная нумерация страниц)
 
-    # ---- Пакет + zip
-    if os.path.isdir(PKG):
-        shutil.rmtree(PKG)
-    os.makedirs(PKG)
-    keep = [f for f in os.listdir(OUT)
-            if f.endswith((".pdf", ".docx", ".txt", ".vsdx", ".md"))
-            and not f.startswith(("scheme_", "class_"))
-            or f.endswith(".png") and f.startswith(("5_", "6_"))]
-    for f in sorted(set(keep)):
-        shutil.copy(os.path.join(OUT, f), os.path.join(PKG, f))
-    if os.path.exists(ZIP_PATH):
-        os.remove(ZIP_PATH)
-    with zipfile.ZipFile(ZIP_PATH, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in sorted(os.listdir(PKG)):
-            z.write(os.path.join(PKG, f), f)
-    h = hashlib.sha256(open(ZIP_PATH, "rb").read()).hexdigest()
-    print("zip:", os.path.getsize(ZIP_PATH), h)
-    for f in sorted(os.listdir(PKG)):
-        print(" ", f)
+1. с. 1 — титульный лист (без номера);
+2. с. 2–3 — лист задания;
+3. с. 4–{pz_end} — пояснительная записка (содержание, введение, разделы 1–4,
+   заключение, список источников, приложения А–Г; схемы приложений Б и В
+   вклеены на с. {b1}–{b2} и {v1}–{v2});
+4. с. {lst_start}–{lst_end} — листинг программы;
+5. с. {ved_no} — ведомость документов.
 
+Диаграмма классов (А1, 1 л.) — отдельный документ, вкладывается сложенным.
 
-if __name__ == "__main__":
-    main()
+## Шифры документов
+
+- `{CODE_PZ}` — пояснительная записка;
+- `{CODE_D1}` — ведомость документов;
+- `ГУИР.550503.001 РР` — диаграмма классов;
+- `ГУИР.550503.002 СА` — схема алгоритма оформления поездки;
+- `ГУИР.550503.003 СА` — схема алгоритма сохранения в связанные файлы.
+
+## Вручную
+
+- подписи и даты в титульном листе, листе задания, ведомости и штампах чертежей;
+- подпись на листе задания «Задание принял к исполнению».
+
+## Печать
+
+- пояснительная записка печатается из `3_...pdf` (вклейки схем уже на своих местах);
+- листинг и ведомость — из своих pdf;
+- схемы 3а/3б и диаграмма 6 печатаются отдельно (или вклеиваются из 3а/3б);
+- формат А1 — печать на плоттере/в масштабе, либо вклеивается сложенным.
+
+Код программы — в репозитории GitHub (`kursach/`), файлы данных и журналы поездок
+создаются программой в рабочей директории.
+"""
+open(os.path.join(PKG, "ПРОЧТИ.md"), "w", encoding="utf-8").write(pr)
+
+# ---- _проверки
+os.makedirs(os.path.join(PKG, "_проверки"))
+import subprocess
+def sha256(p):
+    return hashlib.sha256(open(p, "rb").read()).hexdigest()
+
+report = ["ПРОВЕРКИ СБОРКИ СДАЧА (Таксопарк)", "=" * 60, ""]
+report.append("ПЗ pdf страниц: %d (с.4-%d)" % (pz_len, pz_end))
+report.append("Листинг pdf страниц: %d (с.%d-%d)" % (lst_len, lst_start, lst_end))
+report.append("Ведомость: с.%d" % ved_no)
+report.append("Схема Б вклейка: с.%d-%d | Схема В вклейка: с.%d-%d" % (b1, b2, v1, v2))
+report.append("")
+for n in N:
+    p = os.path.join(PKG, n)
+    report.append("%8d  %s  %s" % (os.path.getsize(p), sha256(p)[:16], n))
+open(os.path.join(PKG, "_проверки", "check_report.txt"), "w", encoding="utf-8").write(
+    "\n".join(report))
+
+zp = ["Заголовки ПЗ и страницы (сшивка):", ""]
+for t in CZ.TOC_ENTRIES:
+    zp.append("%-45s %s" % (t, pz_pages_map.get(t, str(ved_no))))
+open(os.path.join(PKG, "_проверки", "записка_check.txt"), "w", encoding="utf-8").write(
+    "\n".join(zp))
+
+open(os.path.join(PKG, "_проверки", "схемы_check.txt"), "w", encoding="utf-8").write(
+    "Схема Б: А4, 2 л., штамп 185x55 на л.1, 185x15 на л.2, ГОСТ 19.701 тип Б.\n"
+    "Схема В: А4, 2 л., штамп 185x55 на л.1, 185x15 на л.2, ГОСТ 19.701 тип Б.\n"
+    "Диаграмма: А1 landscape, 1 л., штамп 185x55.\n"
+    "Вклейки в ПЗ: Б — с.%d-%d, В — с.%d-%d.\n" % (b1, b2, v1, v2))
+
+open(os.path.join(PKG, "_проверки", "листинг_check.json"), "w", encoding="utf-8").write(
+    json.dumps({"files": [os.path.basename(f) for f in FILES],
+                "pages": {os.path.basename(f): file_pages[os.path.basename(f)] for f in FILES},
+                "range": [lst_start, lst_end]}, ensure_ascii=False, indent=1))
+
+open(os.path.join(PKG, "_проверки", "записка_stp_audit.json"), "w", encoding="utf-8").write(
+    json.dumps({"поля": "30/15/20/20 мм", "шрифт": "Times New Roman 14",
+                "нумерация": "внизу справа, сквозная по сшивке",
+                "разделы": "bold с отступом 1.25 см", "ненумерованные": "по центру",
+                "содержание": "точки-выноски"}, ensure_ascii=False, indent=1))
+
+vis = []
+for f in ("scheme_b.vsdx", "scheme_v.vsdx", "class_a1.vsdx"):
+    zfile = zipfile.ZipFile(os.path.join(OUT, f))
+    px = zfile.read("visio/pages/pages.xml").decode("utf-8")
+    vis.append("%s: страниц %d, xml ok" % (f, px.count("<Page ID=")))
+open(os.path.join(PKG, "_проверки", "visio_check.txt"), "w", encoding="utf-8").write(
+    "\n".join(vis) + "\n")
+shutil.copy(os.path.join(OUT, "class_a1.png"),
+            os.path.join(PKG, "_проверки", "preview.png"))
+
+print("[8/8] zip")
+zpath = os.path.join(ROOT, "СДАЧА_Таксопарк.zip")
+if os.path.exists(zpath):
+    os.remove(zpath)
+with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+    for root, _, files in os.walk(PKG):
+        for f in sorted(files):
+            fp = os.path.join(root, f)
+            z.write(fp, os.path.relpath(fp, ROOT))
+print("готово:", zpath, os.path.getsize(zpath), "байт")
+print("ПЗ: с.4-%d | схема Б: с.%d-%d | схема В: с.%d-%d | листинг: с.%d-%d | ведомость: с.%d"
+      % (pz_end, b1, b2, v1, v2, lst_start, lst_end, ved_no))

@@ -1,0 +1,3 @@
+scheme_b.vsdx: страниц 2, xml ok
+scheme_v.vsdx: страниц 2, xml ok
+class_a1.vsdx: страниц 1, xml ok
