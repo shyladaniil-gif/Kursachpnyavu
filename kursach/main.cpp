@@ -52,15 +52,25 @@ static void action_add(TaxiPark& park)
     cout << "3 - ElectricTaxi\n";
     int type = static_cast<int>(SafeInput::read_int(cin, "Your choice: ", 1, 3));
 
-    shared_ptr<TaxiCar> car = TaxiCar::create(type);
-    car->input(cin);
+    TaxiCar* car = TaxiCar::create(type);
+    try
+    {
+        car->input(cin);
+    }
+    catch (...)
+    {
+        delete car;
+        throw;
+    }
 
     if (park.find(car->getStateNumber()))
     {
         cout << "Car with this state number already exists.\n";
+        delete car;
         return;
     }
 
+    // CarItem takes ownership of the pointer
     if (park.add(CarItem(car->getStateNumber(), car)))
         cout << "Car added.\n";
 }

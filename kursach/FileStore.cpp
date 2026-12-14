@@ -222,7 +222,9 @@ void FileStore::load_binary(TaxiPark& park, const string& dataPath, const string
             dataPath);
 
     // ---------- read the index file (the defined link between the files) ----------
-    vector<shared_ptr<TaxiCar>> cars;
+    vector<TaxiCar*> cars;
+    try
+    {
     ifstream idx(indexPath, ios::binary);
     if (idx)
     {
@@ -247,7 +249,7 @@ void FileStore::load_binary(TaxiPark& park, const string& dataPath, const string
             if (rec.inUse != 1)
                 throw Exc_file(FileFormat, "Index points to a free record slot.", dataPath);
 
-            shared_ptr<TaxiCar> car = TaxiCar::from_record(rec);
+            TaxiCar* car = TaxiCar::from_record(rec);
             if (car->getStateNumber() != key)
                 throw Exc_file(FileFormat, "Index key does not match the record key.", dataPath);
             cars.push_back(car);
@@ -276,12 +278,24 @@ void FileStore::load_binary(TaxiPark& park, const string& dataPath, const string
     }
 
     // ---------- all records parsed: replace the park content ----------
+    // CarItem takes ownership of the raw pointer: on success the tree keeps a
+    // deep copy of the record, on error the temporary CarItem deletes the car.
     park.clear();
-    for (shared_ptr<TaxiCar>& car : cars)
+    while (!cars.empty())
     {
+        TaxiCar* car = cars.back();
+        cars.pop_back();
         string key = car->getStateNumber();
         if (!park.add(CarItem(key, car)))
             throw Exc_file(FileFormat, "Duplicate key in the data file.", dataPath);
+    }
+    }
+    catch (...)
+    {
+        // on any error the unparsed cars are deleted, the park stays unchanged
+        for (TaxiCar* car : cars)
+            delete car;
+        throw;
     }
 }
 
@@ -312,7 +326,9 @@ void FileStore::load_text(TaxiPark& park, const string& path)
         throw Exc_file(FileOpen, "Cannot open text file.", path);
 
     // ---------- parse all records first: on error the park stays unchanged ----------
-    vector<shared_ptr<TaxiCar>> cars;
+    vector<TaxiCar*> cars;
+    try
+    {
     string line;
     int lineNo = 0;
     while (getline(in, line))
@@ -330,8 +346,10 @@ void FileStore::load_text(TaxiPark& park, const string& path)
     park.clear();
 
     int loaded = 0;
-    for (shared_ptr<TaxiCar>& car : cars)
+    while (!cars.empty())
     {
+        TaxiCar* car = cars.back();
+        cars.pop_back();
         string key = car->getStateNumber();
         if (!park.add(CarItem(key, car)))
             cout << "warning: duplicate key '" << key << "' skipped\n";
@@ -340,6 +358,14 @@ void FileStore::load_text(TaxiPark& park, const string& path)
     }
 
     cout << "Loaded " << loaded << " record(s) from " << path << "\n";
+    }
+    catch (...)
+    {
+        // on any error the unparsed cars are deleted, the park stays unchanged
+        for (TaxiCar* car : cars)
+            delete car;
+        throw;
+    }
 }
 
 // ---------- trips ----------

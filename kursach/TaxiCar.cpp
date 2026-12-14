@@ -262,9 +262,9 @@ void TaxiCar::to_record(RawRecord& rec) const
     rec.driverExperience = driverExperience;
 }
 
-shared_ptr<TaxiCar> TaxiCar::from_record(const RawRecord& rec)
+TaxiCar* TaxiCar::from_record(const RawRecord& rec)
 {
-    shared_ptr<TaxiCar> object = create(rec.typeCode);
+    TaxiCar* object = create(rec.typeCode);
     object->setStateNumber(from_cstr(rec.stateNumber, sizeof(rec.stateNumber)));
     object->setVin(from_cstr(rec.vin, sizeof(rec.vin)));
     object->setBrand(from_cstr(rec.brand, sizeof(rec.brand)));
@@ -300,7 +300,7 @@ void TaxiCar::to_text(ostream& os) const
         << driverName << '|' << driverLicense << '|' << driverExperience;
 }
 
-shared_ptr<TaxiCar> TaxiCar::from_text(const string& line, int lineNo)
+TaxiCar* TaxiCar::from_text(const string& line, int lineNo)
 {
     vector<string> parts;
     stringstream stream(line);
@@ -314,10 +314,11 @@ shared_ptr<TaxiCar> TaxiCar::from_text(const string& line, int lineNo)
             "Text record must contain 17 fields separated by '|' (14 in old files).",
             "line " + to_string(lineNo));
 
+    TaxiCar* object = nullptr;
     try
     {
         int32_t typeCode = static_cast<int32_t>(SafeInput::parse_long(parts[0]));
-        shared_ptr<TaxiCar> object = create(typeCode);
+        object = create(typeCode);
 
         object->setStateNumber(parts[1]);
         object->setVin(parts[2]);
@@ -345,22 +346,23 @@ shared_ptr<TaxiCar> TaxiCar::from_text(const string& line, int lineNo)
     }
     catch (const Exc_input& error)
     {
+        delete object;
         throw Exc_file(FileFormat,
             ("Bad field in text record: " + error.getMsg()).c_str(),
             "line " + to_string(lineNo));
     }
 }
 
-shared_ptr<TaxiCar> TaxiCar::create(int32_t typeCode)
+TaxiCar* TaxiCar::create(int32_t typeCode)
 {
     switch (typeCode)
     {
     case TYPE_SEDAN:
-        return shared_ptr<TaxiCar>(new SedanTaxi());
+        return new SedanTaxi();
     case TYPE_MINIVAN:
-        return shared_ptr<TaxiCar>(new MinivanTaxi());
+        return new MinivanTaxi();
     case TYPE_ELECTRIC:
-        return shared_ptr<TaxiCar>(new ElectricTaxi());
+        return new ElectricTaxi();
     default:
         throw Exc_file(FileFormat, "Unknown car type code.", "type code " + to_string(typeCode));
     }

@@ -2,7 +2,6 @@
 
 #include "Car.h"
 #include "Record.h"
-#include <memory>
 
 // Kursach. Level 3 of the hierarchy: a taxi car. The class keeps the key
 // (state number) and the data common to every taxi; concrete level-4
@@ -82,15 +81,15 @@ public:
 
     // binary record serialization
     virtual void to_record(RawRecord& rec) const;
-    static std::shared_ptr<TaxiCar> from_record(const RawRecord& rec);
+    static TaxiCar* from_record(const RawRecord& rec);   // a new object, the caller owns it
 
     // text line serialization: typeCode|stateNumber|vin|brand|model|color|
     // year|mileage|fuelType|fuelConsumption|dd.mm.yyyy|status|tariff|extra|
     // driverName|driverLicense|driverExperience (the first line of the file
     // is the table header with the field names)
     virtual void to_text(std::ostream& os) const;
-    static std::shared_ptr<TaxiCar> from_text(const std::string& line, int lineNo);
+    static TaxiCar* from_text(const std::string& line, int lineNo);   // a new object, the caller owns it
 
     // factory: 1 - SedanTaxi, 2 - MinivanTaxi, 3 - ElectricTaxi
-    static std::shared_ptr<TaxiCar> create(int32_t typeCode);
+    static TaxiCar* create(int32_t typeCode);   // a new object, the caller owns it
 };
