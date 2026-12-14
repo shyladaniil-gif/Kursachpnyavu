@@ -66,13 +66,16 @@ Y0_PT, Y1_PT = min(ys), max(ys)
 
 AREA_X, AREA_Y, AREA_W, AREA_H = 0.79, 2.40, 32.13, 20.75   # поле чертежа А1 (inch)
 S = min(AREA_W / ((X1_PT - X0_PT) / 72.0), AREA_H / ((Y1_PT - Y0_PT) / 72.0))
-OFF_X = AREA_X + (AREA_W - (X1_PT - X0_PT) * S / 72.0) / 2.0
+KX = 1.26   # горизонтальное растяжение: блоки и промежутки свободнее, поле листа используется
+OFF_X = AREA_X + (AREA_W - (X1_PT - X0_PT) * S * KX / 72.0) / 2.0
 OFF_Y = AREA_Y
-def tx(x_pt):  # typst x (pt, слева) -> visio inch
+def tx(x_pt):  # typst x (pt, слева) -> visio inch (с растяжением)
+    return OFF_X + (x_pt - X0_PT) * S * KX / 72.0
+def txu(x_pt):  # то же без растяжения (для пропорций стрелок)
     return OFF_X + (x_pt - X0_PT) * S / 72.0
 def ty(y_pt):  # typst y (pt, сверху) -> visio inch (снизу вверх)
     return OFF_Y + (Y1_PT - y_pt) * S / 72.0
-print('scale=%.4f  drawn=%.2f x %.2f in' % (S, (X1_PT - X0_PT) * S / 72, (Y1_PT - Y0_PT) * S / 72))
+print('scale=%.4f kx=%.2f  drawn=%.2f x %.2f in' % (S, KX, (X1_PT - X0_PT) * S * KX / 72, (Y1_PT - Y0_PT) * S / 72))
 
 # ---------- 3. помощники XML ----------
 def E(tag, **attrs):
@@ -107,7 +110,7 @@ def char_section(parent, size_pt, style=0, font='Times New Roman'):
     r = etree.SubElement(cs, '{%s}Row' % NSV, IX='0')
     cell(r, 'Font', 4, formula='FONT("%s")' % font)
     cell(r, 'Color', '#000000')
-    cell(r, 'Size', round(size_pt, 2), unit='PT')
+    cell(r, 'Size', round(size_pt / 72.0, 6), unit='PT')   # V — дюймы, U='PT' — показ
     cell(r, 'Style', style)
     return cs
 
@@ -126,7 +129,7 @@ def new_shape(parent, pinx, piny, w, h, line_w=0.75, line_pat=1, fill_pat=0, fil
     cell(s, 'LocPinX', round(max(w, 1e-6) / 2, 6), formula='Width*0.5')
     cell(s, 'LocPinY', round(max(h, 1e-6) / 2, 6), formula='Height*0.5')
     cell(s, 'Angle', 0); cell(s, 'FlipX', 0); cell(s, 'FlipY', 0)
-    cell(s, 'LineWeight', line_w, unit='PT')
+    cell(s, 'LineWeight', line_w / 72.0, unit='PT')   # V — дюймы
     cell(s, 'LinePattern', line_pat)
     cell(s, 'FillPattern', fill_pat)
     if fill_fg:
@@ -134,6 +137,11 @@ def new_shape(parent, pinx, piny, w, h, line_w=0.75, line_pat=1, fill_pat=0, fil
     return s
 
 def set_text(shape, text, size_pt, style=0, halign=0):
+    cell(shape, 'VerticalAlign', 0)                     # по верху, как строки в typst
+    cell(shape, 'LeftMargin', 2.0 / 72.0, unit='PT')
+    cell(shape, 'RightMargin', 2.0 / 72.0, unit='PT')
+    cell(shape, 'TopMargin', 0.25 / 72.0, unit='PT')
+    cell(shape, 'BottomMargin', 0.25 / 72.0, unit='PT')
     char_section(shape, size_pt, style)
     para_section(shape, halign)
     t = etree.SubElement(shape, '{%s}Text' % NSV)
@@ -168,7 +176,7 @@ def fit_size_pt(text, base_pt, max_w_pt, bold, italic):
 def emit_class(parent, c):
     (x, y, w, h, stereo, show_stereo, tmpl, name, isabs, letter,
      hide_attrs, attrs, methods) = c
-    w_in, h_in = w * S / 72.0, h * S / 72.0
+    w_in, h_in = w * S * KX / 72.0, h * S / 72.0
     px, py = tx(x + w / 2.0), ty(y + h / 2.0)
     # рамка бокса (белая заливка)
     rect = new_shape(parent, px, py, w_in, h_in, fill_pat=1, fill_fg='#FFFFFF')
@@ -209,11 +217,12 @@ def emit_class(parent, c):
         ly = ty(y + d)
         ln = new_shape(parent, px, ly, w_in, 1e-6)
         geometry(ln, [(0, 0), (w_in, 0)], closed=False, nofill=True)
-        cell(ln, 'LineWeight', 0.75, unit='PT')
+        cell(ln, 'LineWeight', 0.75 / 72.0, unit='PT')
     # текстовые строки
-    inset_in = 6.0 * S / 72.0
+    inset_in = 6.0 * S * KX / 72.0
     for (lc, text, size_pt, style, halign, bold, italic) in rows:
-        sp = fit_size_pt(text, size_pt * S, (w - 12.0) * S, bold, italic)
+        avail_pt = (w - 12.0) * S * KX - 4.0          # минус поля текста 2pt+2pt
+        sp = fit_size_pt(text, size_pt * S, avail_pt / 1.03, bold, italic)  # запас 3%
         tw = w_in - 2 * inset_in
         sh = new_shape(parent, px, ty(y + lc), tw, 13.5 * S / 72.0)
         geometry(sh, [(0, 0), (tw, 0)], closed=False, nofill=True, noline=True)
@@ -238,7 +247,8 @@ def emit_edge(parent, e, dashed):
 
 def emit_head(parent, hd):
     filled, pts = hd[0], list(hd[1:])   # треугольник (3) или ромб композиции (4)
-    vs = [(tx(px), ty(py)) for px, py in pts]
+    dx = tx(pts[0][0]) - txu(pts[0][0])
+    vs = [(txu(px) + dx, ty(py)) for px, py in pts]   # пропорции без KX, якорь — на конце ребра
     xs_ = [p[0] for p in vs]; ys_ = [p[1] for p in vs]
     x0, x1, y0, y1 = min(xs_), max(xs_), min(ys_), max(ys_)
     w_in, h_in = max(x1 - x0, 1e-6), max(y1 - y0, 1e-6)
@@ -248,7 +258,8 @@ def emit_head(parent, hd):
 
 def emit_open(parent, op):
     a, tip, b = op
-    pts = [(tx(px), ty(py)) for px, py in (a, tip, b)]
+    dx = tx(tip[0]) - txu(tip[0])
+    pts = [(txu(px) + dx, ty(py)) for px, py in (a, tip, b)]
     xs_ = [p[0] for p in pts]; ys_ = [p[1] for p in pts]
     x0, x1, y0, y1 = min(xs_), max(xs_), min(ys_), max(ys_)
     w_in, h_in = max(x1 - x0, 1e-6), max(y1 - y0, 1e-6)
@@ -303,6 +314,20 @@ for a, b in (('Учет товаров на складе', 'Учет автом�
     n = out_xml.count(a.encode('utf-8'))
     out_xml = out_xml.replace(a.encode('utf-8'), b.encode('utf-8'))
     print('stamp fix %r -> %r: %d' % (a, b, n))
+# название изделия длиннее исходного — кегль подгоняем под поле штампа (DOM-точно)
+tree2 = etree.fromstring(out_xml)
+for s2 in tree2.iter('{%s}Shape' % NSV):
+    tel = s2.find('v:Text', NS)
+    if tel is None:
+        continue
+    if ''.join(tel.itertext()).strip() == 'Учет автомобилей в таксопарке':
+        ch2 = s2.find("v:Section[@N='Character']", NS)
+        if ch2 is not None:
+            for c2 in ch2.find('v:Row', NS).findall('v:Cell', NS):
+                if c2.get('N') == 'Size':
+                    c2.set('V', '0.1624')   # 11.7pt: строка целиком помещается в поле
+                    print('stamp title size -> 0.1624in (fit to field)')
+out_xml = etree.tostring(tree2, xml_declaration=True, encoding='utf-8', standalone=True)
 tmp = VSDX + '.tmp'
 zin = zipfile.ZipFile(VSDX_SRC)
 zout = zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED)
