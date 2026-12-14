@@ -24,6 +24,7 @@ public:
     virtual void input(std::istream& is);
     virtual void print(std::ostream& os) const;
     virtual const char* type_name() const;
+    virtual Clock* clone() const;          // deep copy for ClockItem
 
     bool operator>(const Clock& other) const;
     bool operator<(const Clock& other) const;
@@ -31,6 +32,11 @@ public:
     friend std::ostream& operator<<(std::ostream& os, const Clock& c);
     friend std::istream& operator>>(std::istream& is, Clock& c);
 };
+
+inline Clock* Clock::clone() const
+{
+    return new Clock(*this);
+}
 
 inline void Clock::input(std::istream& is)
 {

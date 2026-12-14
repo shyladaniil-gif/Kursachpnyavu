@@ -18,6 +18,7 @@ public:
     void input(std::istream& is) override;
     void print(std::ostream& os) const override;
     const char* type_name() const override;
+    Clock* clone() const override;
 
     friend std::ostream& operator<<(std::ostream& os, const ElectronicClock& ec);
     friend std::istream& operator>>(std::istream& is, ElectronicClock& ec);
@@ -36,4 +37,9 @@ inline void ElectronicClock::print(std::ostream& os) const
 inline const char* ElectronicClock::type_name() const
 {
     return "ElectronicClock";
+}
+
+inline Clock* ElectronicClock::clone() const
+{
+    return new ElectronicClock(*this);
 }

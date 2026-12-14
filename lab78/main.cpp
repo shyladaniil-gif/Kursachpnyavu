@@ -16,7 +16,6 @@
 #include <set>
 #include <vector>
 #include <string>
-#include <memory>
 #include <functional>
 #include <limits>
 
@@ -37,19 +36,28 @@ static ClockItem make_item()
     cout << "6 - SmartWatch\n";
     int type = static_cast<int>(SafeInput::read_int(cin, "Your choice: ", 1, 6));
 
-    unique_ptr<Clock> object;
+    Clock* object = nullptr;
     switch (type)
     {
-    case 1: object.reset(new Clock()); break;
-    case 2: object.reset(new MechanicalClock()); break;
-    case 3: object.reset(new WallClock()); break;
-    case 4: object.reset(new WristWatch()); break;
-    case 5: object.reset(new ElectronicClock()); break;
-    case 6: object.reset(new SmartWatch()); break;
+    case 1: object = new Clock(); break;
+    case 2: object = new MechanicalClock(); break;
+    case 3: object = new WallClock(); break;
+    case 4: object = new WristWatch(); break;
+    case 5: object = new ElectronicClock(); break;
+    case 6: object = new SmartWatch(); break;
     }
 
-    object->input(cin);
-    return ClockItem(id, object.release());
+    try
+    {
+        object->input(cin);
+    }
+    catch (...)
+    {
+        delete object;
+        throw;
+    }
+    // ClockItem takes ownership of the pointer
+    return ClockItem(id, object);
 }
 
 // ---------- predicates for filtering ----------

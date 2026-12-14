@@ -18,6 +18,7 @@ public:
     void input(std::istream& is) override;
     void print(std::ostream& os) const override;
     const char* type_name() const override;
+    Clock* clone() const override;
 
     friend std::ostream& operator<<(std::ostream& os, const WristWatch& ww);
     friend std::istream& operator>>(std::istream& is, WristWatch& ww);
@@ -36,4 +37,9 @@ inline void WristWatch::print(std::ostream& os) const
 inline const char* WristWatch::type_name() const
 {
     return "WristWatch";
+}
+
+inline Clock* WristWatch::clone() const
+{
+    return new WristWatch(*this);
 }

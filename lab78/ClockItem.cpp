@@ -1,5 +1,7 @@
 ﻿#include "ClockItem.h"
+
 #include <iomanip>
+#include <utility>
 
 using namespace std;
 
@@ -15,6 +17,46 @@ ClockItem::ClockItem(int id) : id(id), object(nullptr)
 {
 }
 
+ClockItem::ClockItem(const ClockItem& other)
+    : id(other.id), object(other.object ? other.object->clone() : nullptr)
+{
+}
+
+ClockItem::ClockItem(ClockItem&& other) noexcept
+    : id(other.id), object(other.object)
+{
+    other.object = nullptr;
+}
+
+ClockItem& ClockItem::operator=(const ClockItem& other)
+{
+    if (this != &other)
+    {
+        Clock* fresh = other.object ? other.object->clone() : nullptr;
+        delete object;
+        id = other.id;
+        object = fresh;
+    }
+    return *this;
+}
+
+ClockItem& ClockItem::operator=(ClockItem&& other) noexcept
+{
+    if (this != &other)
+    {
+        delete object;
+        id = other.id;
+        object = other.object;
+        other.object = nullptr;
+    }
+    return *this;
+}
+
+ClockItem::~ClockItem()
+{
+    delete object;
+}
+
 int ClockItem::getId() const
 {
     return id;
@@ -22,7 +64,7 @@ int ClockItem::getId() const
 
 Clock* ClockItem::get() const
 {
-    return object.get();
+    return object;
 }
 
 bool ClockItem::operator<(const ClockItem& other) const
