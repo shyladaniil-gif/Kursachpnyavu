@@ -1,5 +1,5 @@
 ==================== Algorithm.h ====================
-﻿#pragma once
+#pragma once
 
 #include <iterator>
 
@@ -138,14 +138,13 @@ public:
 };
 
 ==================== Car.cpp ====================
-﻿#include "Car.h"
+#include "Car.h"
 #include "ErrorCode.h"
 
 using namespace std;
 
 Car::Car() : model("Unknown"), fuelType(0), fuelConsumption(0.0)
 {
-    cout << "constructor Car (Default)" << endl;
 }
 
 Car::Car(const string& brand, const string& color, int year, double mileage,
@@ -153,12 +152,10 @@ Car::Car(const string& brand, const string& color, int year, double mileage,
     : Vehicle(brand, color, year, mileage),
     model(model), fuelType(fuelType), fuelConsumption(fuelConsumption)
 {
-    cout << "constructor Car (Custom)" << endl;
 }
 
 Car::~Car()
 {
-    cout << "destructor Car" << endl;
 }
 
 string Car::getModel() const
@@ -238,7 +235,7 @@ void Car::print_full(ostream& os) const
 }
 
 ==================== Car.h ====================
-﻿#pragma once
+#pragma once
 
 #include "Vehicle.h"
 
@@ -286,11 +283,13 @@ public:
 };
 
 ==================== CarItem.cpp ====================
-﻿#include "CarItem.h"
+#include "CarItem.h"
+
+#include <utility>
 
 using namespace std;
 
-CarItem::CarItem()
+CarItem::CarItem() : object(nullptr)
 {
 }
 
@@ -298,12 +297,48 @@ CarItem::CarItem(const string& key, TaxiCar* object) : key(key), object(object)
 {
 }
 
-CarItem::CarItem(const string& key, shared_ptr<TaxiCar> object) : key(key), object(std::move(object))
+CarItem::CarItem(const string& key) : key(key), object(nullptr)
 {
 }
 
-CarItem::CarItem(const string& key) : key(key)
+CarItem::CarItem(const CarItem& other)
+    : key(other.key), object(other.object ? other.object->clone() : nullptr)
 {
+}
+
+CarItem::CarItem(CarItem&& other) noexcept
+    : key(std::move(other.key)), object(other.object)
+{
+    other.object = nullptr;
+}
+
+CarItem& CarItem::operator=(const CarItem& other)
+{
+    if (this != &other)
+    {
+        TaxiCar* fresh = other.object ? other.object->clone() : nullptr;
+        delete object;
+        key = other.key;
+        object = fresh;
+    }
+    return *this;
+}
+
+CarItem& CarItem::operator=(CarItem&& other) noexcept
+{
+    if (this != &other)
+    {
+        delete object;
+        key = std::move(other.key);
+        object = other.object;
+        other.object = nullptr;
+    }
+    return *this;
+}
+
+CarItem::~CarItem()
+{
+    delete object;
 }
 
 string CarItem::getKey() const
@@ -313,7 +348,7 @@ string CarItem::getKey() const
 
 TaxiCar* CarItem::get() const
 {
-    return object.get();
+    return object;
 }
 
 bool CarItem::operator<(const CarItem& other) const
@@ -341,27 +376,32 @@ ostream& operator<<(ostream& os, const CarItem& item)
 }
 
 ==================== CarItem.h ====================
-﻿#pragma once
+#pragma once
 
 #include "TaxiCar.h"
-#include <memory>
 #include <iostream>
 
 // Kursach. Record for the containers: the unique key (state number) and an
 // object of the inheritance hierarchy. Comparison operators compare by key
 // only, so the key stays unique and search is performed by key (as in
 // lab 8, where the element of std::set was the whole record).
+// The record owns its object through a raw pointer: the destructor deletes
+// the object, copies are deep (clone()), moves transfer the pointer.
 class CarItem
 {
 private:
     std::string key;              // state number
-    std::shared_ptr<TaxiCar> object;
+    TaxiCar* object;              // owned object, deleted in the destructor
 
 public:
     CarItem();
-    CarItem(const std::string& key, TaxiCar* object);
-    CarItem(const std::string& key, std::shared_ptr<TaxiCar> object);
+    CarItem(const std::string& key, TaxiCar* object);   // takes ownership
     explicit CarItem(const std::string& key);   // key-only record for searching
+    CarItem(const CarItem& other);              // deep copy of the object (clone)
+    CarItem(CarItem&& other) noexcept;          // move: the pointer is transferred
+    CarItem& operator=(const CarItem& other);
+    CarItem& operator=(CarItem&& other) noexcept;
+    ~CarItem();
 
     std::string getKey() const;
     TaxiCar* get() const;
@@ -374,7 +414,7 @@ public:
 };
 
 ==================== Container.h ====================
-﻿#pragma once
+#pragma once
 
 #include <iostream>
 
@@ -398,12 +438,10 @@ public:
         Node(const T& value, Node* parent = nullptr)
             : data(value), right(nullptr), left(nullptr), parent(parent)
         {
-            std::cout << "constructor Node" << std::endl;
         }
 
         ~Node()
         {
-            std::cout << "destructor Node" << std::endl;
         }
     };
 
@@ -444,14 +482,280 @@ public:
 
 #include "Container.tpp"
 
+==================== Container.tpp ====================
+#pragma once
+#include "Container.h"
+#include "Iterator.h"
+
+template <typename T>
+Container<T>::Container() : root(nullptr), count(0)
+{
+}
+
+template <typename T>
+Container<T>::Container(const Container& other)
+    : root(copy_node(other.root, nullptr)), count(other.count)
+{
+}
+
+template <typename T>
+Container<T>::~Container()
+{
+    this->clear_node(this->root);
+}
+
+template <typename T>
+Container<T>& Container<T>::operator=(const Container& other)
+{
+    if (this != &other)
+    {
+        Node* new_root = copy_node(other.root, nullptr);
+
+        this->clear_node(this->root);
+        this->root = new_root;
+        this->count = other.count;
+    }
+    return *this;
+}
+
+template <typename T>
+typename Container<T>::Node* Container<T>::copy_node(const Node* other, Node* parent) const
+{
+    if (!other)
+        return nullptr;
+
+    Node* copy = new Node(other->data, parent);
+    copy->left = copy_node(other->left, copy);
+    copy->right = copy_node(other->right, copy);
+
+    return copy;
+}
+
+template <typename T>
+void Container<T>::clear_node(Node* node)
+{
+    if (!node)
+        return;
+
+    clear_node(node->left);
+    clear_node(node->right);
+
+    delete node;
+}
+
+template <typename T>
+typename Container<T>::Node* Container<T>::insert_node(Node* node, Node* parent, const T& value, bool& added)
+{
+    if (!node)
+    {
+        added = true;
+        return new Node(value, parent);
+    }
+
+    if (value < node->data)
+        node->left = insert_node(node->left, node, value, added);
+    else if (value > node->data)
+        node->right = insert_node(node->right, node, value, added);
+
+    return node;
+}
+
+template <typename T>
+typename Container<T>::Node* Container<T>::remove_node(Node* node, const T& value, bool& removed)
+{
+    if (!node)
+        return nullptr;
+
+    if (value < node->data)
+    {
+        node->left = remove_node(node->left, value, removed);
+        if (node->left)
+            node->left->parent = node;
+        return node;
+    }
+    if (value > node->data)
+    {
+        node->right = remove_node(node->right, value, removed);
+        if (node->right)
+            node->right->parent = node;
+        return node;
+    }
+
+    removed = true;
+
+    if (!node->right)
+    {
+        Node* child = node->left;
+        if (child)
+            child->parent = node->parent;
+        delete node;
+        return child;
+    }
+
+    if (!node->left)
+    {
+        Node* child = node->right;
+        if (child)
+            child->parent = node->parent;
+        delete node;
+        return child;
+    }
+
+    // two children: replace with the smallest node of the right subtree
+    Node* min_right = node->right;
+    while (min_right->left)
+        min_right = min_right->left;
+
+    node->data = min_right->data;
+    bool min_right_removed = false;
+    node->right = remove_node(node->right, node->data, min_right_removed);
+    if (node->right)
+        node->right->parent = node;
+
+    return node;
+}
+
+template <typename T>
+const typename Container<T>::Node* Container<T>::find_node(const Node* node, const T& value) const
+{
+    if (!node)
+        return nullptr;
+
+    if (value < node->data)
+        return find_node(node->left, value);
+    if (value > node->data)
+        return find_node(node->right, value);
+
+    return node;
+}
+
+template <typename T>
+void Container<T>::print_in_order(const Node* node) const
+{
+    if (!node)
+        return;
+
+    print_in_order(node->left);
+    std::cout << node->data << "\n";
+    print_in_order(node->right);
+}
+
+template <typename T>
+void Container<T>::print_sideways(const Node* node, int level) const
+{
+    if (!node)
+        return;
+
+    print_sideways(node->right, level + 1);
+
+    for (int i = 0; i < level; ++i)
+        std::cout << "\t";
+    std::cout << node->data << "\n";
+
+    print_sideways(node->left, level + 1);
+}
+
+template <typename T>
+typename Container<T>::Node* Container<T>::min_node(Node* node)
+{
+    if (!node)
+        return nullptr;
+    while (node->left)
+        node = node->left;
+    return node;
+}
+
+template <typename T>
+typename Container<T>::Node* Container<T>::max_node(Node* node)
+{
+    if (!node)
+        return nullptr;
+    while (node->right)
+        node = node->right;
+    return node;
+}
+
+template <typename T>
+bool Container<T>::add(const T& value)
+{
+    bool added = false;
+    root = insert_node(root, nullptr, value, added);
+    if (added) count++;
+    return added;
+}
+
+template <typename T>
+bool Container<T>::remove(const T& value)
+{
+    bool removed = false;
+    root = remove_node(root, value, removed);
+    if (removed) count--;
+    return removed;
+}
+
+template <typename T>
+const T* Container<T>::find(const T& value) const
+{
+    const Node* node = find_node(root, value);
+
+    return node ? &node->data : nullptr;
+}
+
+template <typename T>
+void Container<T>::print() const
+{
+    if (!root)
+    {
+        std::cout << "tree is empty" << std::endl;
+        return;
+    }
+
+    std::cout << "tree structure" << std::endl;
+    print_sideways(root, 0);
+
+    std::cout << "sorted tree" << std::endl;
+    print_in_order(root);
+}
+
+template <typename T>
+void Container<T>::clear()
+{
+    clear_node(this->root);
+    this->root = nullptr;
+    this->count = 0;
+}
+
+template <typename T>
+int Container<T>::size() const
+{
+    return count;
+}
+
+template <typename T>
+bool Container<T>::is_empty() const
+{
+    return root == nullptr;
+}
+
+template <typename T>
+Iterator<T> Container<T>::begin() const
+{
+    return Iterator<T>(min_node(root), root);
+}
+
+template <typename T>
+Iterator<T> Container<T>::end() const
+{
+    return Iterator<T>(nullptr, root);
+}
+
 ==================== ElectricTaxi.cpp ====================
-﻿#include "ElectricTaxi.h"
+#include "ElectricTaxi.h"
 
 using namespace std;
 
 ElectricTaxi::ElectricTaxi() : batteryCapacity(60.0)
 {
-    cout << "constructor ElectricTaxi" << endl;
 }
 
 ElectricTaxi::ElectricTaxi(const string& brand, const string& color, int year, double mileage,
@@ -462,12 +766,10 @@ ElectricTaxi::ElectricTaxi(const string& brand, const string& color, int year, d
         stateNumber, vin, insuranceEnd, status, tariff),
     batteryCapacity(batteryCapacity)
 {
-    cout << "constructor ElectricTaxi (Custom)" << endl;
 }
 
 ElectricTaxi::~ElectricTaxi()
 {
-    cout << "destructor ElectricTaxi" << endl;
 }
 
 double ElectricTaxi::getExtra() const
@@ -528,7 +830,7 @@ void ElectricTaxi::print_full(ostream& os) const
 }
 
 ==================== ElectricTaxi.h ====================
-﻿#pragma once
+#pragma once
 
 #include "TaxiCar.h"
 
@@ -567,7 +869,7 @@ public:
 };
 
 ==================== ErrorCode.h ====================
-﻿#pragma once
+#pragma once
 
 enum ErrorCode : int
 {
@@ -591,7 +893,7 @@ enum ErrorCode : int
     ContainerIndex = 202
 };
 ==================== Exc_Input.h ====================
-﻿#pragma once
+#pragma once
 
 #include "MyException.h"
 #include <utility>
@@ -616,7 +918,7 @@ public:
     }
 };
 ==================== Exc_container.h ====================
-﻿#pragma once
+#pragma once
 
 #include "MyException.h"
 #include <cstddef>
@@ -643,7 +945,7 @@ public:
     }
 };
 ==================== Exc_file.h ====================
-﻿#pragma once
+#pragma once
 
 #include "MyException.h"
 #include <string>
@@ -680,7 +982,7 @@ public:
 };
 
 ==================== FileStore.cpp ====================
-﻿#include "FileStore.h"
+#include "FileStore.h"
 #include "Exc_file.h"
 #include "Exc_Input.h"
 #include "ErrorCode.h"
@@ -904,7 +1206,9 @@ void FileStore::load_binary(TaxiPark& park, const string& dataPath, const string
             dataPath);
 
     // ---------- read the index file (the defined link between the files) ----------
-    vector<shared_ptr<TaxiCar>> cars;
+    vector<TaxiCar*> cars;
+    try
+    {
     ifstream idx(indexPath, ios::binary);
     if (idx)
     {
@@ -929,7 +1233,7 @@ void FileStore::load_binary(TaxiPark& park, const string& dataPath, const string
             if (rec.inUse != 1)
                 throw Exc_file(FileFormat, "Index points to a free record slot.", dataPath);
 
-            shared_ptr<TaxiCar> car = TaxiCar::from_record(rec);
+            TaxiCar* car = TaxiCar::from_record(rec);
             if (car->getStateNumber() != key)
                 throw Exc_file(FileFormat, "Index key does not match the record key.", dataPath);
             cars.push_back(car);
@@ -958,12 +1262,24 @@ void FileStore::load_binary(TaxiPark& park, const string& dataPath, const string
     }
 
     // ---------- all records parsed: replace the park content ----------
+    // CarItem takes ownership of the raw pointer: on success the tree keeps a
+    // deep copy of the record, on error the temporary CarItem deletes the car.
     park.clear();
-    for (shared_ptr<TaxiCar>& car : cars)
+    while (!cars.empty())
     {
+        TaxiCar* car = cars.back();
+        cars.pop_back();
         string key = car->getStateNumber();
         if (!park.add(CarItem(key, car)))
             throw Exc_file(FileFormat, "Duplicate key in the data file.", dataPath);
+    }
+    }
+    catch (...)
+    {
+        // on any error the unparsed cars are deleted, the park stays unchanged
+        for (TaxiCar* car : cars)
+            delete car;
+        throw;
     }
 }
 
@@ -994,7 +1310,9 @@ void FileStore::load_text(TaxiPark& park, const string& path)
         throw Exc_file(FileOpen, "Cannot open text file.", path);
 
     // ---------- parse all records first: on error the park stays unchanged ----------
-    vector<shared_ptr<TaxiCar>> cars;
+    vector<TaxiCar*> cars;
+    try
+    {
     string line;
     int lineNo = 0;
     while (getline(in, line))
@@ -1012,8 +1330,10 @@ void FileStore::load_text(TaxiPark& park, const string& path)
     park.clear();
 
     int loaded = 0;
-    for (shared_ptr<TaxiCar>& car : cars)
+    while (!cars.empty())
     {
+        TaxiCar* car = cars.back();
+        cars.pop_back();
         string key = car->getStateNumber();
         if (!park.add(CarItem(key, car)))
             cout << "warning: duplicate key '" << key << "' skipped\n";
@@ -1022,6 +1342,14 @@ void FileStore::load_text(TaxiPark& park, const string& path)
     }
 
     cout << "Loaded " << loaded << " record(s) from " << path << "\n";
+    }
+    catch (...)
+    {
+        // on any error the unparsed cars are deleted, the park stays unchanged
+        for (TaxiCar* car : cars)
+            delete car;
+        throw;
+    }
 }
 
 // ---------- trips ----------
@@ -1173,7 +1501,7 @@ bool FileStore::trips_file_exists(const string& dataPath)
 }
 
 ==================== FileStore.h ====================
-﻿#pragma once
+#pragma once
 
 #include "TaxiPark.h"
 #include <string>
@@ -1219,7 +1547,7 @@ public:
 };
 
 ==================== Iterator.h ====================
-﻿#pragma once
+#pragma once
 
 #include "Container.h"
 #include <cstddef>
@@ -1348,13 +1676,12 @@ public:
 };
 
 ==================== MinivanTaxi.cpp ====================
-﻿#include "MinivanTaxi.h"
+#include "MinivanTaxi.h"
 
 using namespace std;
 
 MinivanTaxi::MinivanTaxi() : seats(7)
 {
-    cout << "constructor MinivanTaxi" << endl;
 }
 
 MinivanTaxi::MinivanTaxi(const string& brand, const string& color, int year, double mileage,
@@ -1365,12 +1692,10 @@ MinivanTaxi::MinivanTaxi(const string& brand, const string& color, int year, dou
         stateNumber, vin, insuranceEnd, status, tariff),
     seats(seats)
 {
-    cout << "constructor MinivanTaxi (Custom)" << endl;
 }
 
 MinivanTaxi::~MinivanTaxi()
 {
-    cout << "destructor MinivanTaxi" << endl;
 }
 
 double MinivanTaxi::getExtra() const
@@ -1416,7 +1741,7 @@ void MinivanTaxi::print_full(ostream& os) const
 }
 
 ==================== MinivanTaxi.h ====================
-﻿#pragma once
+#pragma once
 
 #include "TaxiCar.h"
 
@@ -1447,7 +1772,7 @@ public:
 };
 
 ==================== MyException.h ====================
-﻿#pragma once
+#pragma once
 
 #include "ErrorCode.h"
 #include <algorithm>
@@ -1489,7 +1814,7 @@ public:
 
 };
 ==================== Record.h ====================
-﻿#pragma once
+#pragma once
 
 #include "SafeFunc.h"
 #include <cstdint>
@@ -1579,7 +1904,7 @@ struct RawTrip
 };
 
 ==================== SafeFunc.cpp ====================
-﻿#include "SafeFunc.h"
+#include "SafeFunc.h"
 #include "Exc_Input.h"
 #include "ErrorCode.h"
 #include <charconv>
@@ -1911,7 +2236,7 @@ bool input_bool(std::istream& stream)
 }
 
 ==================== SafeFunc.h ====================
-﻿#pragma once
+#pragma once
 
 #include "MyException.h"
 #include <iostream>
@@ -1966,13 +2291,12 @@ std::string input_string(std::istream& stream);
 bool input_bool(std::istream& stream);
 
 ==================== SedanTaxi.cpp ====================
-﻿#include "SedanTaxi.h"
+#include "SedanTaxi.h"
 
 using namespace std;
 
 SedanTaxi::SedanTaxi() : trunkVolume(400.0)
 {
-    cout << "constructor SedanTaxi" << endl;
 }
 
 SedanTaxi::SedanTaxi(const string& brand, const string& color, int year, double mileage,
@@ -1983,12 +2307,10 @@ SedanTaxi::SedanTaxi(const string& brand, const string& color, int year, double 
         stateNumber, vin, insuranceEnd, status, tariff),
     trunkVolume(trunkVolume)
 {
-    cout << "constructor SedanTaxi (Custom)" << endl;
 }
 
 SedanTaxi::~SedanTaxi()
 {
-    cout << "destructor SedanTaxi" << endl;
 }
 
 double SedanTaxi::getExtra() const
@@ -2034,7 +2356,7 @@ void SedanTaxi::print_full(ostream& os) const
 }
 
 ==================== SedanTaxi.h ====================
-﻿#pragma once
+#pragma once
 
 #include "TaxiCar.h"
 
@@ -2065,7 +2387,7 @@ public:
 };
 
 ==================== TaxiCar.cpp ====================
-﻿#include "TaxiCar.h"
+#include "TaxiCar.h"
 #include "SedanTaxi.h"
 #include "MinivanTaxi.h"
 #include "ElectricTaxi.h"
@@ -2104,7 +2426,6 @@ TaxiCar::TaxiCar()
     insuranceEnd.day = 1;
     insuranceEnd.month = 1;
     insuranceEnd.year = 2030;
-    cout << "constructor TaxiCar (Default)" << endl;
 }
 
 TaxiCar::TaxiCar(const string& brand, const string& color, int year, double mileage,
@@ -2116,12 +2437,10 @@ TaxiCar::TaxiCar(const string& brand, const string& color, int year, double mile
     status(status), tariff(tariff), driverName("Unknown"), driverLicense("0000000"),
     driverExperience(0)
 {
-    cout << "constructor TaxiCar (Custom)" << endl;
 }
 
 TaxiCar::~TaxiCar()
 {
-    cout << "destructor TaxiCar" << endl;
 }
 
 string TaxiCar::getStateNumber() const
@@ -2329,9 +2648,9 @@ void TaxiCar::to_record(RawRecord& rec) const
     rec.driverExperience = driverExperience;
 }
 
-shared_ptr<TaxiCar> TaxiCar::from_record(const RawRecord& rec)
+TaxiCar* TaxiCar::from_record(const RawRecord& rec)
 {
-    shared_ptr<TaxiCar> object = create(rec.typeCode);
+    TaxiCar* object = create(rec.typeCode);
     object->setStateNumber(from_cstr(rec.stateNumber, sizeof(rec.stateNumber)));
     object->setVin(from_cstr(rec.vin, sizeof(rec.vin)));
     object->setBrand(from_cstr(rec.brand, sizeof(rec.brand)));
@@ -2367,7 +2686,7 @@ void TaxiCar::to_text(ostream& os) const
         << driverName << '|' << driverLicense << '|' << driverExperience;
 }
 
-shared_ptr<TaxiCar> TaxiCar::from_text(const string& line, int lineNo)
+TaxiCar* TaxiCar::from_text(const string& line, int lineNo)
 {
     vector<string> parts;
     stringstream stream(line);
@@ -2381,10 +2700,11 @@ shared_ptr<TaxiCar> TaxiCar::from_text(const string& line, int lineNo)
             "Text record must contain 17 fields separated by '|' (14 in old files).",
             "line " + to_string(lineNo));
 
+    TaxiCar* object = nullptr;
     try
     {
         int32_t typeCode = static_cast<int32_t>(SafeInput::parse_long(parts[0]));
-        shared_ptr<TaxiCar> object = create(typeCode);
+        object = create(typeCode);
 
         object->setStateNumber(parts[1]);
         object->setVin(parts[2]);
@@ -2412,33 +2732,33 @@ shared_ptr<TaxiCar> TaxiCar::from_text(const string& line, int lineNo)
     }
     catch (const Exc_input& error)
     {
+        delete object;
         throw Exc_file(FileFormat,
             ("Bad field in text record: " + error.getMsg()).c_str(),
             "line " + to_string(lineNo));
     }
 }
 
-shared_ptr<TaxiCar> TaxiCar::create(int32_t typeCode)
+TaxiCar* TaxiCar::create(int32_t typeCode)
 {
     switch (typeCode)
     {
     case TYPE_SEDAN:
-        return shared_ptr<TaxiCar>(new SedanTaxi());
+        return new SedanTaxi();
     case TYPE_MINIVAN:
-        return shared_ptr<TaxiCar>(new MinivanTaxi());
+        return new MinivanTaxi();
     case TYPE_ELECTRIC:
-        return shared_ptr<TaxiCar>(new ElectricTaxi());
+        return new ElectricTaxi();
     default:
         throw Exc_file(FileFormat, "Unknown car type code.", "type code " + to_string(typeCode));
     }
 }
 
 ==================== TaxiCar.h ====================
-﻿#pragma once
+#pragma once
 
 #include "Car.h"
 #include "Record.h"
-#include <memory>
 
 // Kursach. Level 3 of the hierarchy: a taxi car. The class keeps the key
 // (state number) and the data common to every taxi; concrete level-4
@@ -2518,21 +2838,21 @@ public:
 
     // binary record serialization
     virtual void to_record(RawRecord& rec) const;
-    static std::shared_ptr<TaxiCar> from_record(const RawRecord& rec);
+    static TaxiCar* from_record(const RawRecord& rec);   // a new object, the caller owns it
 
     // text line serialization: typeCode|stateNumber|vin|brand|model|color|
     // year|mileage|fuelType|fuelConsumption|dd.mm.yyyy|status|tariff|extra|
     // driverName|driverLicense|driverExperience (the first line of the file
     // is the table header with the field names)
     virtual void to_text(std::ostream& os) const;
-    static std::shared_ptr<TaxiCar> from_text(const std::string& line, int lineNo);
+    static TaxiCar* from_text(const std::string& line, int lineNo);   // a new object, the caller owns it
 
     // factory: 1 - SedanTaxi, 2 - MinivanTaxi, 3 - ElectricTaxi
-    static std::shared_ptr<TaxiCar> create(int32_t typeCode);
+    static TaxiCar* create(int32_t typeCode);   // a new object, the caller owns it
 };
 
 ==================== TaxiPark.cpp ====================
-﻿#include "TaxiPark.h"
+#include "TaxiPark.h"
 #include "Exc_container.h"
 #include "ErrorCode.h"
 
@@ -2921,7 +3241,7 @@ const Container<CarItem>& TaxiPark::container() const
 }
 
 ==================== TaxiPark.h ====================
-﻿#pragma once
+#pragma once
 
 #include "CarItem.h"
 #include "Container.h"
@@ -3046,7 +3366,7 @@ public:
 };
 
 ==================== Vehicle.cpp ====================
-﻿#include "Vehicle.h"
+#include "Vehicle.h"
 #include "Exc_Input.h"
 #include "ErrorCode.h"
 
@@ -3057,18 +3377,15 @@ using namespace std;
 
 Vehicle::Vehicle() : brand("Unknown"), color("Unknown"), year(2000), mileage(0.0)
 {
-    cout << "constructor Vehicle (Default)" << endl;
 }
 
 Vehicle::Vehicle(const string& brand, const string& color, int year, double mileage)
     : brand(brand), color(color), year(year), mileage(mileage)
 {
-    cout << "constructor Vehicle (Custom)" << endl;
 }
 
 Vehicle::~Vehicle()
 {
-    cout << "destructor Vehicle" << endl;
 }
 
 string Vehicle::getBrand() const
@@ -3211,7 +3528,7 @@ Date serial_date(long serial)
 }
 
 ==================== Vehicle.h ====================
-﻿#pragma once
+#pragma once
 
 #include "SafeFunc.h"
 #include <iostream>
@@ -3263,7 +3580,7 @@ long date_serial(const Date& date);
 Date serial_date(long serial);
 
 ==================== main.cpp ====================
-﻿// Kursach "Taxi park car registry" (program "Uchet avtomobiley v taksoparke").
+// Kursach "Taxi park car registry" (program "Uchet avtomobiley v taksoparke").
 //
 // The program uses the files of the laboratory works:
 //   SafeFunc, MyException, ErrorCode, Exc_Input   - exception handling (labs 5-6)
@@ -3317,15 +3634,25 @@ static void action_add(TaxiPark& park)
     cout << "3 - ElectricTaxi\n";
     int type = static_cast<int>(SafeInput::read_int(cin, "Your choice: ", 1, 3));
 
-    shared_ptr<TaxiCar> car = TaxiCar::create(type);
-    car->input(cin);
+    TaxiCar* car = TaxiCar::create(type);
+    try
+    {
+        car->input(cin);
+    }
+    catch (...)
+    {
+        delete car;
+        throw;
+    }
 
     if (park.find(car->getStateNumber()))
     {
         cout << "Car with this state number already exists.\n";
+        delete car;
         return;
     }
 
+    // CarItem takes ownership of the pointer
     if (park.add(CarItem(car->getStateNumber(), car)))
         cout << "Car added.\n";
 }

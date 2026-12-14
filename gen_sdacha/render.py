@@ -19,12 +19,14 @@ from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 
+import os as _os
+_FDIR = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "fonts")
 pdfmetrics.registerFont(TTFont("MONO", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"))
 pdfmetrics.registerFont(TTFont("MONO-B", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"))
-pdfmetrics.registerFont(TTFont("TNR", "/home/user/sdacha_gen/fonts/times.ttf"))
-pdfmetrics.registerFont(TTFont("TNR-B", "/home/user/sdacha_gen/fonts/timesbd.ttf"))
-pdfmetrics.registerFont(TTFont("TNR-I", "/home/user/sdacha_gen/fonts/timesi.ttf"))
-pdfmetrics.registerFont(TTFont("TNR-BI", "/home/user/sdacha_gen/fonts/timesbi.ttf"))
+pdfmetrics.registerFont(TTFont("TNR", _os.path.join(_FDIR, "times.ttf")))
+pdfmetrics.registerFont(TTFont("TNR-B", _os.path.join(_FDIR, "timesbd.ttf")))
+pdfmetrics.registerFont(TTFont("TNR-I", _os.path.join(_FDIR, "timesi.ttf")))
+pdfmetrics.registerFont(TTFont("TNR-BI", _os.path.join(_FDIR, "timesbi.ttf")))
 pdfmetrics.registerFontFamily("TNR", normal="TNR", bold="TNR-B", italic="TNR-I",
                               boldItalic="TNR-BI")
 
