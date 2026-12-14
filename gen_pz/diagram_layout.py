@@ -16,8 +16,7 @@ TYP = ROOT + '/google_drive/diagram.typ'
 OUT = TYP
 PREVIEW = '/tmp/fig_layout_preview.png'
 
-W, H = 3401.0, 2196.40           # холст в пропорциях поля чертежа А1 (32.13x20.75 in)
-OLD_W = 2617.91                   # координаты макета заданы в старой системе
+W, H = 1612.80, 1162.08          # поле чертежа рамки А2 (22.40 x 16.14 in)
 
 # ---------------------------------------------------------------- парсер тип
 src = open(TYP, encoding='utf-8').read()
@@ -91,8 +90,10 @@ REAL = [m for m in MODELS if m['name'] != 'T']     # угловые метки �
 NAMES = [m['name'] for m in REAL]
 
 # ------------------------------------------------------------- размеры боксов
-LINE_H = 13.5
-PAD_Y = 3.0
+# KS — масштаб кеглей/строк: 30 боксов должны помещаться в поле А2
+KS = 0.85
+LINE_H = 13.5 * KS
+PAD_Y = 3.0 * KS
 
 def text_w(s, pt):
     return len(s) * pt * 0.47
@@ -100,13 +101,13 @@ def text_w(s, pt):
 def box_size(m):
     rows = []
     if m['show'] and m['stereo']:
-        rows.append((m['stereo'], 8.25))
-    rows.append((m['name'], 10.5))
+        rows.append((m['stereo'], 8.25 * KS))
+    rows.append((m['name'], 10.5 * KS))
     n_head = len(rows)
-    rows += [(t, 9.75) for (t, _, _, _) in m['attrs']]
-    rows += [(t, 9.75) for (t, _, _, _) in m['methods']]
-    wid = max(text_w(t, pt) for (t, pt) in rows) + 24.0
-    wid = max(wid, 150.0)
+    rows += [(t, 9.75 * KS) for (t, _, _, _) in m['attrs']]
+    rows += [(t, 9.75 * KS) for (t, _, _, _) in m['methods']]
+    wid = max(text_w(t, pt) for (t, pt) in rows) + 24.0 * KS
+    wid = max(wid, 150.0 * KS)
     n_div = 1 if not m['hide_attrs'] else 0
     n_div += 1
     h = PAD_Y * 2 + LINE_H * n_head + 0.75 * n_div + LINE_H * (len(rows) - n_head) + PAD_Y
@@ -119,51 +120,53 @@ def box_size(m):
 SIZES = {m['name']: box_size(m) for m in REAL}
 
 # ------------------------------------------------------------------- макет
-# y сверху вниз; поля от края холста; правый нижний угол — под штамп.
-TOP, BOT, LEFT, RIGHT = 130.0, 140.0, 110.0, 110.0
-STAMP_X, STAMP_Y = 0.70 * W, 0.82 * H
+# холст = поле чертежа А2 (x вправо, y вниз).
+# служебные зоны рамки: угловая надпись «ГУИР…» (верх-лево) и штамп (низ-право).
+MARGIN = 20.0
+DESC_X, DESC_Y = 450.0, 220.0     # угловая надпись: x < DESC_X и y < DESC_Y
+STAMP_X, STAMP_Y = 1078.0, 990.0  # штамп: x > STAMP_X и y > STAMP_Y
 
 POS = {}
-XK = (W - 220.0) / (OLD_W - 220.0)   # равномерное растяжение сетки по X
 
 def place(name, cx, cy):
-    POS[name] = (110.0 + (cx - 110.0) * XK, cy)
+    POS[name] = (float(cx), float(cy))
 
-# левый верх: исключения (родитель сверху, наследники колонкой ниже)
-place('MyException', 230, 220)
-place('Exc_file', 230, 440)
-place('Exc_input', 230, 570)
-place('Exc_container', 230, 700)
-place('Exc_undo', 230, 820)
-# центр: иерархия транспорта
-place('Vehicle', 900, 300)
-place('Car', 900, 620)
-place('TaxiCar', 900, 1120)
-place('SedanTaxi', 560, 1560)
-place('MinivanTaxi', 900, 1560)
-place('ElectricTaxi', 1240, 1560)
-# правый центр: парк
-place('TaxiPark', 1620, 380)
-place('Algorithm', 2050, 380)
-place('Container', 1620, 830)
-place('Container::Node', 1620, 1140)
-place('Iterator', 1620, 1400)
-place('CarItem', 1400, 1330)
-place('TaxiPark::Stats', 1900, 1250)
-place('TaxiPark::UndoAction', 1900, 1500)
-place('anonymous_namespace{TaxiPark.cpp}::Accumulator', 2080, 1630)
-# низ-центр: даты/поездки
-place('Date', 900, 1830)
-place('Trip', 1180, 1830)
-place('std::formatter<Date>', 1560, 1830)
-# правый край: хранилище
-place('FileStore', 2150, 780)
-place('RawRecord', 2430, 1010)
-place('RawTrip', 2430, 1330)
-place('FileHeader', 2430, 1550)
-place('TripHeader', 2280, 1550)
-place('IndexHeader', 2280, 1730)
-place('IndexEntry', 2430, 1730)
+# левый столбец: исключения + аккумулятор (ниже угловой надписи)
+place('MyException', 135, 300)
+place('Exc_file', 135, 415)
+place('Exc_input', 135, 505)
+place('Exc_container', 135, 595)
+place('Exc_undo', 135, 685)
+place('anonymous_namespace{TaxiPark.cpp}::Accumulator', 135, 870)
+place('Algorithm', 140, 1040)
+# центр-лево: иерархия транспорта + подклассы
+place('Vehicle', 560, 150)
+place('Car', 560, 415)
+place('TaxiCar', 560, 820)
+place('MinivanTaxi', 340, 850)
+place('SedanTaxi', 340, 1035)
+place('ElectricTaxi', 830, 850)
+# центр: парк
+place('TaxiPark', 930, 330)
+place('CarItem', 930, 645)
+place('Trip', 1165, 620)
+place('Date', 1180, 825)
+place('std::formatter<Date>', 1035, 915)
+place('FileStore', 890, 1040)
+# вложенные классы парка
+place('TaxiPark::Stats', 1159, 300)
+place('TaxiPark::UndoAction', 1159, 460)
+# правый столбец: контейнер
+place('Container', 1342, 300)
+place('Container::Node', 1342, 530)
+place('Iterator', 1342, 680)
+# правый край: записи файлов (выше штампа)
+place('RawRecord', 1525, 185)
+place('RawTrip', 1525, 400)
+place('TripHeader', 1525, 520)
+place('FileHeader', 1525, 640)
+place('IndexHeader', 1525, 760)
+place('IndexEntry', 1525, 880)
 
 assert set(POS) == set(NAMES), set(NAMES) ^ set(POS)
 
@@ -182,8 +185,9 @@ for i in range(len(NAMES)):
         assert not overlaps(NAMES[i], NAMES[j]), ('overlap', NAMES[i], NAMES[j])
 for n in NAMES:
     x0, y0, x1, y1 = box_rect(n)
-    assert x0 > LEFT and x1 < W - RIGHT and y0 > TOP and y1 < H - BOT, ('bounds', n)
+    assert x0 > MARGIN and x1 < W - MARGIN and y0 > MARGIN and y1 < H - MARGIN, ('bounds', n)
     assert not (x1 > STAMP_X and y1 > STAMP_Y), ('stamp zone', n)
+    assert not (x0 < DESC_X and y0 < DESC_Y), ('desc zone', n)
 print('layout ok: %d boxes' % len(NAMES))
 
 # ----------------------------------------------------------------- рёбра
@@ -299,6 +303,7 @@ def route(a, b):
         cx = (ra[0] + ra[2]) / 2
         return [(x1, cy), (x1 + 50, cy), (x1 + 50, ra[1] - 35),
                 (cx, ra[1] - 35), (cx, ra[1])]
+    ST = 16.0   # отступ от кромки: вход/выход строго по нормали
     cands = []
     for sa in 'TBRL':
         na = NORMAL[sa]
@@ -306,24 +311,22 @@ def route(a, b):
             nb_ = NORMAL[sb]
             for pa in side_points(ra, sa):
                 for pb in side_points(rb, sb):
-                    if pa[0] == pb[0] or pa[1] == pb[1]:
-                        cands.append([pa, pb])
-                    cands.append([pa, (pb[0], pa[1]), pb])
-                    cands.append([pa, (pa[0], pb[1]), pb])
-                    # U-образный обход с отступом от границ
-                    ja = (pa[0] + na[0] * 16, pa[1] + na[1] * 16)
-                    jb = (pb[0] + nb_[0] * 16, pb[1] + nb_[1] * 16)
-                    cands.append([pa, ja, (ja[0], jb[1]), jb, pb])
-                    # Z через динамические коридоры
-                    my_ = (pa[1] + pb[1]) / 2
-                    mx_ = (pa[0] + pb[0]) / 2
+                    ja = (pa[0] + na[0] * ST, pa[1] + na[1] * ST)
+                    jb = (pb[0] + nb_[0] * ST, pb[1] + nb_[1] * ST)
+                    mids = [[ja, jb],
+                            [ja, (jb[0], ja[1]), jb],
+                            [ja, (ja[0], jb[1]), jb]]
+                    my_ = (ja[1] + jb[1]) / 2
+                    mx_ = (ja[0] + jb[0]) / 2
                     for d in (-75, -45, -25, -14, 14, 25, 45, 75):
-                        cands.append([pa, (pa[0], my_ + d), (pb[0], my_ + d), pb])
-                        cands.append([pa, (mx_ + d, pa[1]), (mx_ + d, pb[1]), pb])
+                        mids.append([ja, (ja[0], my_ + d), (jb[0], my_ + d), jb])
+                        mids.append([ja, (mx_ + d, ja[1]), (mx_ + d, jb[1]), jb])
                     for lane in (2620, 2330, 2120, 1960, 1810, 1620, 1400, 1210,
                                  1080, 1030, 750, 527, 380, 342, 115):
-                        cands.append([pa, (lane, pa[1]), (lane, pb[1]), pb])
-                        cands.append([pa, (pa[0], lane), (pb[0], lane), pb])
+                        mids.append([ja, (lane, ja[1]), (lane, jb[1]), jb])
+                        mids.append([ja, (ja[0], lane), (jb[0], lane), jb])
+                    for m_ in mids:
+                        cands.append([pa] + m_ + [pb])
     best, best_score = None, None
     for c in cands:
         c = cleanup(c)
@@ -340,6 +343,7 @@ def route(a, b):
         if best_score is None or score < best_score:
             best, best_score = c, score
     if best is None:
+        # запасной вариант: короткий отрезок вдоль нормали до пересечения
         pa = side_points(ra, 'R')[1]
         pb = side_points(rb, 'L')[1]
         best = cleanup([pa, (pb[0], pa[1]), pb])
@@ -390,6 +394,9 @@ lines.append('// Usage: #import "diagram.typ": diagram')
 lines.append('//        #diagram()  or  #diagram(scale: 80%)')
 lines.append('')
 header = src[:src.index('  let body = box(')]
+# метрики typ-шаблона масштабируем под KS (кегли/высоты строк)
+for v in ('13.50', '6.00', '5.40', '7.80', '8.25', '10.50', '9.75'):
+    header = header.replace('%spt' % v, '%.2fpt' % (round(float(v) * KS, 2)))
 body_def = 'box(width: %.2fpt, height: %.2fpt' % (W, H)
 lines.append(header.rstrip())
 lines.append('  let body = %s, {' % body_def)
@@ -413,9 +420,24 @@ for m in MODELS:
         attrs, ',' if m['attrs'] else '',
         methods, ',' if m['methods'] else ''))
 
-# угловые метки (как в исходном файле)
-lines.append('    _corner(944.80pt, 30.16pt, 67.50pt, 24.00pt, "T")')
-lines.append('    _corner(166.08pt, 310.29pt, 67.50pt, 24.00pt, "T")')
+# подписи «T» (параметр шаблона) — на рёбрах к Container::Node, как в оригинале:
+# подпись висит под (или слева от) самой длинной полосы трассы
+for key in (('Container', 'Container::Node', 'compose'),
+            ('Iterator', 'Container::Node', 'assoc')):
+    pts = ROUTES[key]
+    bi, bL = 0, -1.0
+    for i in range(len(pts) - 1):
+        L = abs(pts[i + 1][0] - pts[i][0]) + abs(pts[i + 1][1] - pts[i][1])
+        if L > bL:
+            bi, bL = i, L
+    (x1, y1), (x2, y2) = pts[bi], pts[bi + 1]
+    lw, lh = 67.5 * KS, 24.0 * KS
+    if y1 == y2:      # горизонтальная полоса: подпись под линией
+        lines.append('    _corner(%s, %s, %s, %s, "T")' % (
+            pt((x1 + x2) / 2 - lw / 2), pt(y1 - 3.0), pt(lw), pt(lh)))
+    else:             # вертикальная полоса: подпись слева от линии
+        lines.append('    _corner(%s, %s, %s, %s, "T")' % (
+            pt(x1 - 3.0 - lw), pt((y1 + y2) / 2 - lh / 2), pt(lw), pt(lh)))
 
 def arrow_heads(pts, kind):
     out = []

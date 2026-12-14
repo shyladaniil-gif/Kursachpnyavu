@@ -10,8 +10,9 @@ from lxml import etree
 
 ROOT = '/home/user/Kursachpnyavu'
 TYP = os.path.join(ROOT, 'google_drive', 'diagram.typ')
-VSDX = os.path.join(ROOT, 'google_drive', '6_Диаграмма_классов_А1_ГУИР.550503.001_РР.vsdx')
-VSDX_SRC = '/tmp/diag/prev_backup.vsdx'   # любой vsdx с рамкой ГУИР (из неё берётся только группа «Рамка»)
+VSDX = os.path.join(ROOT, 'google_drive', '6_Диаграмма_классов_А2_ГУИР.550503.001_РР.vsdx')
+VSDX_SRC = os.path.join(ROOT, 'gen_pz', 'Рамка_A2_2026_ЭВМ.vsdx')   # шаблон рамки А2 (шрифты и рамки)
+KS = 0.85   # масштаб кеглей/строк — как в gen_pz/diagram_layout.py
 NSV = 'http://schemas.microsoft.com/office/visio/2012/main'
 NS = {'v': NSV}
 
@@ -61,7 +62,7 @@ print('model: %d classes, %d corners, %d edges, %d heads, %d opens' %
 X0_PT, Y0_PT = 0.0, 0.0
 X1_PT, Y1_PT = CANVAS[0], CANVAS[1]
 
-AREA_X, AREA_Y, AREA_W, AREA_H = 0.79, 2.40, 32.13, 20.75   # поле чертежа А1 (inch)
+AREA_X, AREA_Y, AREA_W, AREA_H = 0.79, 0.20, 22.40, 16.14   # поле чертежа А2 (inch)
 S = min(AREA_W / ((X1_PT - X0_PT) / 72.0), AREA_H / ((Y1_PT - Y0_PT) / 72.0))
 KX = 1.00   # без горизонтального растяжения: холст уже в пропорциях поля
 OFF_X = AREA_X + (AREA_W - (X1_PT - X0_PT) * S * KX / 72.0) / 2.0
@@ -170,6 +171,8 @@ def fit_size_pt(text, base_pt, max_w_pt, bold, italic):
     return round(s, 2)
 
 # ---------- 5. генерация шейпов новой диаграммы ----------
+ROW_H = 13.5 * KS   # высота строки (как LINE_H в gen_pz/diagram_layout.py)
+
 def emit_class(parent, c):
     (x, y, w, h, stereo, show_stereo, tmpl, name, isabs, letter,
      hide_attrs, attrs, methods) = c
@@ -180,29 +183,29 @@ def emit_class(parent, c):
     geometry(rect, [(0, 0), (w_in, 0), (w_in, h_in), (0, h_in)], closed=True, nofill=False)
     # строки: (local_center_pt, text, size_pt, style, halign, bold_italic)
     rows, dividers = [], []
-    yy = 3.0
+    yy = 3.0 * KS
     if show_stereo and stereo:
-        rows.append((yy + 6.75, stereo, 8.25, 0, 1, False, False)); yy += 13.5
+        rows.append((yy + ROW_H / 2, stereo, 8.25 * KS, 0, 1, False, False)); yy += ROW_H
     nm = (letter + '  ' + name) if letter else name
-    rows.append((yy + 6.75, nm, 10.5, (1 | (2 if isabs else 0)), 1, True, bool(isabs))); yy += 13.5
-    yy += 3.0
+    rows.append((yy + ROW_H / 2, nm, 10.5 * KS, (1 | (2 if isabs else 0)), 1, True, bool(isabs))); yy += ROW_H
+    yy += 3.0 * KS
     if not hide_attrs:
         dividers.append(yy); yy += 0.75
-        yy += 3.0
+        yy += 3.0 * KS
         if not attrs:
-            yy += 13.5
+            yy += ROW_H
         for (t, st, ab, icon) in attrs:
-            rows.append((yy + 6.75, t, 9.75, (4 if st else 0) | (2 if ab else 0), 0, bool(st), bool(ab)))
-            yy += 13.5
-        yy += 3.0
+            rows.append((yy + ROW_H / 2, t, 9.75 * KS, (4 if st else 0) | (2 if ab else 0), 0, bool(st), bool(ab)))
+            yy += ROW_H
+        yy += 3.0 * KS
     dividers.append(yy); yy += 0.75
-    yy += 3.0
+    yy += 3.0 * KS
     if not methods:
-        yy += 13.5
+        yy += ROW_H
     for (t, st, ab, icon) in methods:
-        rows.append((yy + 6.75, t, 9.75, (4 if st else 0) | (2 if ab else 0), 0, bool(st), bool(ab)))
-        yy += 13.5
-    yy += 3.0
+        rows.append((yy + ROW_H / 2, t, 9.75 * KS, (4 if st else 0) | (2 if ab else 0), 0, bool(st), bool(ab)))
+        yy += ROW_H
+    yy += 3.0 * KS
     # центрируем содержимое в боксе по вертикали (остаток от погрешности типст)
     dy = (h - yy) / 2.0
     for i, r in enumerate(rows):
@@ -216,12 +219,12 @@ def emit_class(parent, c):
         geometry(ln, [(0, 0), (w_in, 0)], closed=False, nofill=True)
         cell(ln, 'LineWeight', 0.75 / 72.0, unit='PT')
     # текстовые строки
-    inset_in = 6.0 * S * KX / 72.0
+    inset_in = 6.0 * KS * S * KX / 72.0
     for (lc, text, size_pt, style, halign, bold, italic) in rows:
-        avail_pt = (w - 12.0) * S * KX - 4.0          # минус поля текста 2pt+2pt
+        avail_pt = (w - 12.0 * KS) * S * KX - 4.0 * KS       # минус поля текста
         sp = fit_size_pt(text, size_pt * S, avail_pt / 1.03, bold, italic)  # запас 3%
         tw = w_in - 2 * inset_in
-        sh = new_shape(parent, px, ty(y + lc), tw, 13.5 * S / 72.0)
+        sh = new_shape(parent, px, ty(y + lc), tw, ROW_H * S / 72.0)
         geometry(sh, [(0, 0), (tw, 0)], closed=False, nofill=True, noline=True)
         set_text(sh, text, sp, style, halign)
 
@@ -231,7 +234,7 @@ def emit_corner(parent, cr):
     sh = new_shape(parent, tx(x + w / 2), ty(y + h / 2), w_in, h_in,
                    line_pat=2, fill_pat=1, fill_fg='#FFFFFF')
     geometry(sh, [(0, 0), (w_in, 0), (w_in, h_in), (0, h_in)], closed=True, nofill=False)
-    set_text(sh, content, 8.25 * S, 0, 1)
+    set_text(sh, content, 8.25 * KS * S, 0, 1)
 
 def emit_edge(parent, e, dashed):
     pts = [(tx(px), ty(py)) for px, py in e[1:]]
@@ -276,9 +279,10 @@ def bbox(s):
     return (px - w / 2, py - h / 2, px + w / 2, py + h / 2)
 
 kept, dropped = [], 0
+# рамка А2 — весь лист шаблона; в старом файле была группа «Рамка»
+has_ramka = any(s.get('NameU') == 'Рамка' for s in shapes_el)
 for s in list(shapes_el):
-    x0, y0, x1, y1 = bbox(s)
-    is_frame = (s.get('NameU') == 'Рамка')   # только рамка-группа; всё остальное заменяется
+    is_frame = ((s.get('NameU') == 'Рамка') if has_ramka else True)
     if is_frame:
         kept.append(s)
     else:
@@ -306,24 +310,49 @@ for s in shapes_el.findall('v:Shape', NS):
     s.set('ID', str(nid)); nid += 1
 
 out_xml = etree.tostring(page, xml_declaration=True, encoding='utf-8', standalone=True)
-# правки штампа: название изделия и разработчик (было от чужого проекта)
-for a, b in (('Учет товаров на складе', 'Учет автомобилей в таксопарке'), ('Масляк', 'Шило')):
+# правки штампа рамки А2: название, тип, шифр, группа (было от шаблона)
+for a, b in (('ГУИР.60506110501.YYY ZZ', 'ГУИР.550503.001 РР'),
+             ('ЭВМ, гр. XXXXXX', 'ЭВМ, гр. 550503'),
+             ('Название пророекта. ', 'Учет автомобилей в таксопарке'),
+             ('Тип чертежа', 'Диаграмма классов')):
     n = out_xml.count(a.encode('utf-8'))
     out_xml = out_xml.replace(a.encode('utf-8'), b.encode('utf-8'))
     print('stamp fix %r -> %r: %d' % (a, b, n))
-# название изделия длиннее исходного — кегль подгоняем под поле штампа (DOM-точно)
+# фамилии в штампе и кегль названия (DOM-точно)
 tree2 = etree.fromstring(out_xml)
+fam = []
 for s2 in tree2.iter('{%s}Shape' % NSV):
     tel = s2.find('v:Text', NS)
     if tel is None:
         continue
-    if ''.join(tel.itertext()).strip() == 'Учет автомобилей в таксопарке':
+    t2 = ''.join(tel.itertext()).strip()
+    if t2 == 'Фамилия':
+        cm2 = s2.find("v:Cell[@N='PinY']", NS)
+        fam.append((float(cm2.get('V')) if cm2 is not None else 0.0, s2))
+    elif 'ГУИР' in t2:
+        tel.text = 'ГУИР.550503.001 РР'
+        for sub in list(tel):
+            tel.remove(sub)
+        print('stamp designation -> %r' % ''.join(tel.itertext()))
+    elif 'ЭВМ' in t2:
+        tel.text = 'ЭВМ, гр. 550503'
+        for sub in list(tel):
+            tel.remove(sub)
+        print('stamp group -> %r' % ''.join(tel.itertext()))
+    if 'Учет автомобилей' in t2:
         ch2 = s2.find("v:Section[@N='Character']", NS)
         if ch2 is not None:
             for c2 in ch2.find('v:Row', NS).findall('v:Cell', NS):
                 if c2.get('N') == 'Size':
-                    c2.set('V', '0.1624')   # 11.7pt: строка целиком помещается в поле
-                    print('stamp title size -> 0.1624in (fit to field)')
+                    c2.set('V', '0.1111')   # 8pt: название и тип в поле штампа
+                    print('stamp title size -> 0.1111in')
+fam.sort(key=lambda t: -t[0])   # верхняя строка (Разраб.) — первая
+for (py_, s2), nm_ in zip(fam, ('Шило', 'Ковальчук')):
+    tel = s2.find('v:Text', NS)
+    tel.text = nm_
+    for sub in list(tel):
+        tel.remove(sub)
+    print('stamp name (PinY=%.2f) -> %r' % (py_, nm_))
 out_xml = etree.tostring(tree2, xml_declaration=True, encoding='utf-8', standalone=True)
 tmp = VSDX + '.tmp'
 zin = zipfile.ZipFile(VSDX_SRC)
