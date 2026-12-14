@@ -56,19 +56,16 @@ print('model: %d classes, %d corners, %d edges, %d heads, %d opens' %
       (len(CLASSES), len(CORNERS), len(EDGES), len(HEADS), len(OPENS)))
 
 # ---------- 2. трансформ координат (pt typst -> inch visio) ----------
-xs = [c[0] for c in CLASSES] + [c[0] + c[2] for c in CLASSES]
-ys = [c[1] for c in CLASSES] + [c[1] + c[3] for c in CLASSES]
-for e in EDGES:
-    for i in range(1, len(e)):
-        xs.append(e[i][0]); ys.append(e[i][1])
-X0_PT, X1_PT = min(xs), max(xs)
-Y0_PT, Y1_PT = min(ys), max(ys)
+# масштаб считается по ХОЛСТУ целиком: отступы макета внутри холста
+# становятся полями внутри поля чертежа (блоки не прижимаются к рамке).
+X0_PT, Y0_PT = 0.0, 0.0
+X1_PT, Y1_PT = CANVAS[0], CANVAS[1]
 
 AREA_X, AREA_Y, AREA_W, AREA_H = 0.79, 2.40, 32.13, 20.75   # поле чертежа А1 (inch)
 S = min(AREA_W / ((X1_PT - X0_PT) / 72.0), AREA_H / ((Y1_PT - Y0_PT) / 72.0))
-KX = 1.26   # горизонтальное растяжение: блоки и промежутки свободнее, поле листа используется
+KX = 1.00   # без горизонтального растяжения: холст уже в пропорциях поля
 OFF_X = AREA_X + (AREA_W - (X1_PT - X0_PT) * S * KX / 72.0) / 2.0
-OFF_Y = AREA_Y
+OFF_Y = AREA_Y + (AREA_H - (Y1_PT - Y0_PT) * S / 72.0) / 2.0
 def tx(x_pt):  # typst x (pt, слева) -> visio inch (с растяжением)
     return OFF_X + (x_pt - X0_PT) * S * KX / 72.0
 def txu(x_pt):  # то же без растяжения (для пропорций стрелок)
