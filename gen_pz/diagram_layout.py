@@ -458,12 +458,13 @@ def arrow_heads(pts, kind):
         tip, back = pts[0], pts[1]
         ux, uy = unit(tip, back)
         px, py = -uy, ux
-        s = 11.0
+        # ромб композиции: 16.2 x 7.2 pt (пропорции исходной диаграммы), без лишнего веса
+        L, Wd = 16.2, 7.2
         out.append('    _head(true, (%s, %s), (%s, %s), (%s, %s), (%s, %s))' % (
             pt(tip[0]), pt(tip[1]),
-            pt(tip[0] - ux * s + px * s), pt(tip[1] - uy * s + py * s),
-            pt(tip[0] - ux * s * 2), pt(tip[1] - uy * s * 2),
-            pt(tip[0] - ux * s - px * s), pt(tip[1] - uy * s - py * s)))
+            pt(tip[0] - ux * L / 2 + px * Wd / 2), pt(tip[1] - uy * L / 2 + py * Wd / 2),
+            pt(tip[0] - ux * L), pt(tip[1] - uy * L),
+            pt(tip[0] - ux * L / 2 - px * Wd / 2), pt(tip[1] - uy * L / 2 - py * Wd / 2)))
     if kind in ('assoc', 'dep', 'compose'):
         tip, back = pts[-1], pts[-2]
         ux, uy = unit(tip, back)
