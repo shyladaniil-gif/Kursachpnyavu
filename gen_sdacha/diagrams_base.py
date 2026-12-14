@@ -9,9 +9,10 @@ from matplotlib.patches import Rectangle, FancyBboxPatch, Polygon
 import matplotlib.font_manager as fm
 
 MPF = os.path.join(matplotlib.get_data_path(), "fonts", "ttf")
-F = fm.FontProperties(fname="/home/user/sdacha_gen/fonts/gostb.ttf")
-FI = fm.FontProperties(fname="/home/user/sdacha_gen/fonts/gostb.ttf")
-FIB = fm.FontProperties(fname="/home/user/sdacha_gen/fonts/gostb.ttf")
+_FDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+F = fm.FontProperties(fname=os.path.join(_FDIR, "gostb.ttf"))
+FI = fm.FontProperties(fname=os.path.join(_FDIR, "gostb.ttf"))
+FIB = fm.FontProperties(fname=os.path.join(_FDIR, "gostb.ttf"))
 FS = 8.6          # основной текст символов (курсив, ~2.5 мм прописные)
 FSL = 7.6         # мелкий
 FST = 6.0         # штамп

@@ -11,7 +11,7 @@ from lxml import etree
 ROOT = '/home/user/Kursachpnyavu'
 TYP = os.path.join(ROOT, 'google_drive', 'diagram.typ')
 VSDX = os.path.join(ROOT, 'google_drive', '6_Диаграмма_классов_А1_ГУИР.550503.001_РР.vsdx')
-VSDX_SRC = '/tmp/diag/prev_backup.vsdx'   # нетронутый оригинал с Drive
+VSDX_SRC = '/tmp/diag/prev_backup.vsdx'   # любой vsdx с рамкой ГУИР (из неё берётся только группа «Рамка»)
 NSV = 'http://schemas.microsoft.com/office/visio/2012/main'
 NS = {'v': NSV}
 
@@ -281,7 +281,7 @@ def bbox(s):
 kept, dropped = [], 0
 for s in list(shapes_el):
     x0, y0, x1, y1 = bbox(s)
-    is_frame = (s.get('NameU') == 'Рамка') or (x1 <= 8.2 and y1 <= 2.45)
+    is_frame = (s.get('NameU') == 'Рамка')   # только рамка-группа; всё остальное заменяется
     if is_frame:
         kept.append(s)
     else:

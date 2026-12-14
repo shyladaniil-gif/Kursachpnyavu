@@ -198,7 +198,7 @@ def build_class_A1(outdir):
     alg = cls(800, 300, 58, "Algorithm", ["(шаблоны)"],
         ["+ for_each()", "+ count_if()", "+ filter()", "+ is_sorted()"])
     item = cls(700, 265, 78, "CarItem",
-        ["- key : string", "- value : shared_ptr<TaxiCar>"],
+        ["- key : string", "- object : TaxiCar*"],
         ["+ getKey(); get()", "+ operator<, ==, >"])
     fs = cls(800, 205, 58, "FileStore", ["(константы формата)"],
         ["+ save_binary(); load_binary()", "+ save_text(); load_text()",
