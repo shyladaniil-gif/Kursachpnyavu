@@ -9,18 +9,15 @@ using namespace std;
 
 Vehicle::Vehicle() : brand("Unknown"), color("Unknown"), year(2000), mileage(0.0)
 {
-    cout << "constructor Vehicle (Default)" << endl;
 }
 
 Vehicle::Vehicle(const string& brand, const string& color, int year, double mileage)
     : brand(brand), color(color), year(year), mileage(mileage)
 {
-    cout << "constructor Vehicle (Custom)" << endl;
 }
 
 Vehicle::~Vehicle()
 {
-    cout << "destructor Vehicle" << endl;
 }
 
 string Vehicle::getBrand() const

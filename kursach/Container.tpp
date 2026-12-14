@@ -5,21 +5,18 @@
 template <typename T>
 Container<T>::Container() : root(nullptr), count(0)
 {
-    std::cout << "constructor Container" << std::endl;
 }
 
 template <typename T>
 Container<T>::Container(const Container& other)
     : root(copy_node(other.root, nullptr)), count(other.count)
 {
-    std::cout << "copy constructor Container" << std::endl;
 }
 
 template <typename T>
 Container<T>::~Container()
 {
     this->clear_node(this->root);
-    std::cout << "destructor Container" << std::endl;
 }
 
 template <typename T>

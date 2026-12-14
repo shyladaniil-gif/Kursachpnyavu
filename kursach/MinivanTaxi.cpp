@@ -4,7 +4,6 @@ using namespace std;
 
 MinivanTaxi::MinivanTaxi() : seats(7)
 {
-    cout << "constructor MinivanTaxi" << endl;
 }
 
 MinivanTaxi::MinivanTaxi(const string& brand, const string& color, int year, double mileage,
@@ -15,12 +14,10 @@ MinivanTaxi::MinivanTaxi(const string& brand, const string& color, int year, dou
         stateNumber, vin, insuranceEnd, status, tariff),
     seats(seats)
 {
-    cout << "constructor MinivanTaxi (Custom)" << endl;
 }
 
 MinivanTaxi::~MinivanTaxi()
 {
-    cout << "destructor MinivanTaxi" << endl;
 }
 
 double MinivanTaxi::getExtra() const

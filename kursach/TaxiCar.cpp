@@ -37,7 +37,6 @@ TaxiCar::TaxiCar()
     insuranceEnd.day = 1;
     insuranceEnd.month = 1;
     insuranceEnd.year = 2030;
-    cout << "constructor TaxiCar (Default)" << endl;
 }
 
 TaxiCar::TaxiCar(const string& brand, const string& color, int year, double mileage,
@@ -49,12 +48,10 @@ TaxiCar::TaxiCar(const string& brand, const string& color, int year, double mile
     status(status), tariff(tariff), driverName("Unknown"), driverLicense("0000000"),
     driverExperience(0)
 {
-    cout << "constructor TaxiCar (Custom)" << endl;
 }
 
 TaxiCar::~TaxiCar()
 {
-    cout << "destructor TaxiCar" << endl;
 }
 
 string TaxiCar::getStateNumber() const

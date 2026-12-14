@@ -4,7 +4,6 @@ using namespace std;
 
 SedanTaxi::SedanTaxi() : trunkVolume(400.0)
 {
-    cout << "constructor SedanTaxi" << endl;
 }
 
 SedanTaxi::SedanTaxi(const string& brand, const string& color, int year, double mileage,
@@ -15,12 +14,10 @@ SedanTaxi::SedanTaxi(const string& brand, const string& color, int year, double 
         stateNumber, vin, insuranceEnd, status, tariff),
     trunkVolume(trunkVolume)
 {
-    cout << "constructor SedanTaxi (Custom)" << endl;
 }
 
 SedanTaxi::~SedanTaxi()
 {
-    cout << "destructor SedanTaxi" << endl;
 }
 
 double SedanTaxi::getExtra() const

@@ -5,7 +5,6 @@ using namespace std;
 
 Car::Car() : model("Unknown"), fuelType(0), fuelConsumption(0.0)
 {
-    cout << "constructor Car (Default)" << endl;
 }
 
 Car::Car(const string& brand, const string& color, int year, double mileage,
@@ -13,12 +12,10 @@ Car::Car(const string& brand, const string& color, int year, double mileage,
     : Vehicle(brand, color, year, mileage),
     model(model), fuelType(fuelType), fuelConsumption(fuelConsumption)
 {
-    cout << "constructor Car (Custom)" << endl;
 }
 
 Car::~Car()
 {
-    cout << "destructor Car" << endl;
 }
 
 string Car::getModel() const

@@ -22,12 +22,10 @@ public:
         Node(const T& value, Node* parent = nullptr)
             : data(value), right(nullptr), left(nullptr), parent(parent)
         {
-            std::cout << "constructor Node" << std::endl;
         }
 
         ~Node()
         {
-            std::cout << "destructor Node" << std::endl;
         }
     };
 

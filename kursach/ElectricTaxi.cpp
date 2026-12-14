@@ -4,7 +4,6 @@ using namespace std;
 
 ElectricTaxi::ElectricTaxi() : batteryCapacity(60.0)
 {
-    cout << "constructor ElectricTaxi" << endl;
 }
 
 ElectricTaxi::ElectricTaxi(const string& brand, const string& color, int year, double mileage,
@@ -15,12 +14,10 @@ ElectricTaxi::ElectricTaxi(const string& brand, const string& color, int year, d
         stateNumber, vin, insuranceEnd, status, tariff),
     batteryCapacity(batteryCapacity)
 {
-    cout << "constructor ElectricTaxi (Custom)" << endl;
 }
 
 ElectricTaxi::~ElectricTaxi()
 {
-    cout << "destructor ElectricTaxi" << endl;
 }
 
 double ElectricTaxi::getExtra() const
